@@ -1,0 +1,102 @@
+"""The starter skill set, ported from the v0.1 prototype."""
+
+from __future__ import annotations
+
+import datetime
+import os
+import random
+import webbrowser
+from urllib.parse import quote_plus
+
+from echo.skills.base import Risk, Skill, SkillRegistry
+
+JOKES = [
+    "Why do programmers prefer dark mode? Because light attracts bugs.",
+    "I told my computer I needed a break. It said: no problem, I'll go to sleep.",
+    "Why did the Python programmer wear glasses? Because they couldn't C.",
+]
+
+# Only these sites/apps can be opened. Unknown names are refused rather than guessed,
+# which matters once an LLM (not a keyword list) is choosing the arguments.
+WEBSITES = {
+    "google": "https://www.google.com",
+    "youtube": "https://www.youtube.com",
+    "gmail": "https://mail.google.com",
+    "github": "https://github.com",
+}
+APPS = {
+    "notepad": "notepad.exe",
+    "calculator": "calc.exe",
+    "paint": "mspaint.exe",
+}
+
+
+def get_time() -> str:
+    return f"It is {datetime.datetime.now().strftime('%I:%M %p').lstrip('0')}."
+
+
+def get_date() -> str:
+    return f"Today is {datetime.datetime.now().strftime('%A, %B %d, %Y')}."
+
+
+def tell_joke() -> str:
+    return random.choice(JOKES)
+
+
+def web_search(query: str) -> str:
+    query = query.strip()
+    if not query:
+        return "Nothing to search for."
+    webbrowser.open(f"https://www.google.com/search?q={quote_plus(query)}")
+    return f"Searching Google for {query}."
+
+
+def open_website(site: str) -> str:
+    url = WEBSITES.get(site.strip().lower())
+    if url is None:
+        return f"I can't open {site}. I know: {', '.join(WEBSITES)}."
+    webbrowser.open(url)
+    return f"Opening {site}."
+
+
+def open_app(app: str) -> str:
+    executable = APPS.get(app.strip().lower())
+    if executable is None:
+        return f"I can't open {app}. I know: {', '.join(APPS)}."
+    os.startfile(executable)  # type: ignore[attr-defined]  # Windows-only
+    return f"Opening {app}."
+
+
+def register_builtin_skills(registry: SkillRegistry) -> SkillRegistry:
+    def one_string(name: str, description: str, enum: list[str] | None = None) -> dict:
+        prop: dict = {"type": "string", "description": description}
+        if enum:
+            prop["enum"] = enum
+        return {"type": "object", "properties": {name: prop}, "required": [name]}
+
+    for skill in (
+        Skill("get_time", "Tell the current local time.", get_time),
+        Skill("get_date", "Tell today's date.", get_date),
+        Skill("tell_joke", "Tell a short programming joke.", tell_joke),
+        Skill(
+            "web_search",
+            "Open a Google search in the browser.",
+            web_search,
+            one_string("query", "What to search for."),
+        ),
+        Skill(
+            "open_website",
+            "Open a well-known website in the browser.",
+            open_website,
+            one_string("site", "Which site to open.", list(WEBSITES)),
+        ),
+        Skill(
+            "open_app",
+            "Open a desktop application.",
+            open_app,
+            one_string("app", "Which app to open.", list(APPS)),
+            risk=Risk.SAFE,
+        ),
+    ):
+        registry.register(skill)
+    return registry

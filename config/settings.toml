@@ -1,0 +1,37 @@
+# Echo runtime settings. Secrets (API keys) go in `.env`, never here.
+# To override locally without touching this file, copy it to config/local.toml
+# and set ECHO_CONFIG=config/local.toml.
+
+[assistant]
+name = "Echo"
+
+[audio]
+sample_rate = 16000     # samples per second; 16 kHz is plenty for speech
+max_wait = 6.0          # seconds to wait for you to start talking
+max_length = 15.0       # longest single utterance, in seconds
+silence_after = 1.0     # stop recording after this much quiet
+
+[stt]
+provider = "google"     # speech-to-text: "google" (free web API)
+language = "en-US"
+
+[tts]
+provider = "pyttsx3"    # text-to-speech: "pyttsx3" (offline, Windows SAPI voices)
+rate = 175
+
+[brain]
+provider = "openai"     # "openai" (cloud LLM) or "rules" (offline keywords)
+model = "gpt-4o-mini"
+max_history = 20        # conversation turns kept in short-term memory
+fallback_to_rules = true
+system_prompt = """
+You are Echo (Enhanced Computer Helping Operator), a voice assistant running on
+the user's computer. Your replies are spoken aloud, so keep them short and
+conversational: one to three sentences, no markdown, no lists, no URLs.
+Use the available tools whenever they help you act on the user's request.
+"""
+
+[safety]
+# Skills marked risk="confirm" ask out loud before running.
+# If false, they are refused instead.
+confirm_by_voice = true

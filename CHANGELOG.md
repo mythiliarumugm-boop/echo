@@ -1,0 +1,24 @@
+# Changelog
+
+All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
+
+## [Unreleased]
+
+## [0.2.0] - 2026-11-06
+### Added
+- Modular `src/echo` package with protocols for channels, STT, TTS and brains.
+- Skill registry with JSON-schema parameters and `SAFE` / `CONFIRM` / `BLOCKED` risk tiers.
+- `ToolExecutor` and `PermissionPolicy`: the single, audit-logged path for all actions.
+- OpenAI brain with tool calling, and automatic fallback to the offline rule brain.
+- Rolling conversation memory.
+- Console mode (`--text`), TOML config, `.env` secrets.
+- Test suite, CI workflow, git workflow docs, product plan, architecture docs and ADRs.
+
+### Changed
+- Keyword matching uses whole words ("this" no longer triggers "hi", and "stopwatch" no longer quits).
+- Silence no longer triggers "Sorry, I didn't catch that."
+- Websites and apps are opened only from an allow-list.
+
+## [0.1.0]
+### Added
+- Single-file prototype (`legacy/echo_v1.py`): mic capture, Google STT, keyword commands, pyttsx3 voice.

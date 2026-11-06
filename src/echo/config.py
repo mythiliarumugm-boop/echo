@@ -1,0 +1,97 @@
+"""Load settings from config/settings.toml (or $ECHO_CONFIG) into typed dataclasses."""
+
+from __future__ import annotations
+
+import os
+import tomllib
+from dataclasses import dataclass, field, fields
+from pathlib import Path
+from typing import Any
+
+from echo.errors import ConfigError
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "settings.toml"
+
+
+@dataclass(frozen=True)
+class AssistantConfig:
+    name: str = "Echo"
+
+
+@dataclass(frozen=True)
+class AudioConfig:
+    sample_rate: int = 16000
+    max_wait: float = 6.0
+    max_length: float = 15.0
+    silence_after: float = 1.0
+
+
+@dataclass(frozen=True)
+class STTConfig:
+    provider: str = "google"
+    language: str = "en-US"
+
+
+@dataclass(frozen=True)
+class TTSConfig:
+    provider: str = "pyttsx3"
+    rate: int = 175
+
+
+@dataclass(frozen=True)
+class BrainConfig:
+    provider: str = "rules"
+    model: str = "gpt-4o-mini"
+    max_history: int = 20
+    fallback_to_rules: bool = True
+    system_prompt: str = "You are Echo, a helpful voice assistant. Keep replies short."
+
+
+@dataclass(frozen=True)
+class SafetyConfig:
+    confirm_by_voice: bool = True
+
+
+@dataclass(frozen=True)
+class Settings:
+    assistant: AssistantConfig = field(default_factory=AssistantConfig)
+    audio: AudioConfig = field(default_factory=AudioConfig)
+    stt: STTConfig = field(default_factory=STTConfig)
+    tts: TTSConfig = field(default_factory=TTSConfig)
+    brain: BrainConfig = field(default_factory=BrainConfig)
+    safety: SafetyConfig = field(default_factory=SafetyConfig)
+
+
+def _build(cls: type, section: str, data: dict[str, Any]) -> Any:
+    values = data.get(section, {})
+    known = {f.name for f in fields(cls)}
+    unknown = set(values) - known
+    if unknown:
+        raise ConfigError(f"Unknown setting(s) in [{section}]: {', '.join(sorted(unknown))}")
+    if "system_prompt" in values:
+        values = {**values, "system_prompt": values["system_prompt"].strip()}
+    return cls(**values)
+
+
+def load_settings(path: str | Path | None = None) -> Settings:
+    """Read settings from `path`, $ECHO_CONFIG, or the default file. Missing file = defaults."""
+    config_path = Path(path or os.environ.get("ECHO_CONFIG") or DEFAULT_CONFIG_PATH)
+    if not config_path.is_absolute():
+        config_path = PROJECT_ROOT / config_path
+
+    data: dict[str, Any] = {}
+    if config_path.exists():
+        try:
+            data = tomllib.loads(config_path.read_text(encoding="utf-8"))
+        except tomllib.TOMLDecodeError as exc:
+            raise ConfigError(f"Could not parse {config_path}: {exc}") from exc
+
+    return Settings(
+        assistant=_build(AssistantConfig, "assistant", data),
+        audio=_build(AudioConfig, "audio", data),
+        stt=_build(STTConfig, "stt", data),
+        tts=_build(TTSConfig, "tts", data),
+        brain=_build(BrainConfig, "brain", data),
+        safety=_build(SafetyConfig, "safety", data),
+    )

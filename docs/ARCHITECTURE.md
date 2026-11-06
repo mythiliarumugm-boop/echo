@@ -31,7 +31,8 @@ Each layer may import only from the layers **below** it. This keeps changes loca
 | Agent *(future)* | `echo/agent/` | brain, core, skills |
 | Orchestration | `echo/core/orchestrator.py` | Brain / channel **protocols**, conversation |
 | Channels | `echo/channels/` | speech protocols |
-| Brain | `echo/brain/` | core.conversation, core.executor, skills |
+| Brain | `echo/brain/` | core.conversation, core.executor, skills, knowledge (through a context provider) |
+| Knowledge *(Phase 2)* | `echo/knowledge/` | config, foundation (local index of files, facts and past conversations, see ADR 0004) |
 | Speech | `echo/speech/` | config, audio types |
 | Execution and safety | `echo/core/executor.py`, `safety.py` | skills |
 | Skills | `echo/skills/` | nothing in Echo (plain functions + metadata) |

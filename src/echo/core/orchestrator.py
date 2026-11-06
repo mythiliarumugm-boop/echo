@@ -26,6 +26,19 @@ def greeting(now: datetime.datetime | None = None) -> str:
     return "Good evening"
 
 
+_SPEECH_CLEANUP = str.maketrans({
+    " ": " ", " ": " ", " ": " ",  # exotic spaces
+    "‘": "'", "’": "'", "“": '"', "”": '"',  # curly quotes
+    "–": "-", "—": " - ",  # dashes
+    "*": "", "#": "", "`": "",  # markdown the model shouldn't have sent
+})
+
+
+def clean_for_speech(text: str) -> str:
+    """Normalise LLM output into plain text that consoles and TTS voices handle well."""
+    return " ".join(text.translate(_SPEECH_CLEANUP).split())
+
+
 def is_exit_command(text: str) -> bool:
     words = set(text.lower().replace(".", " ").replace("!", " ").split())
     return bool(words & EXIT_WORDS) or text.lower().strip() in {"stop", "stop echo"}
@@ -91,6 +104,7 @@ class Assistant:
         except Exception:
             log.exception("brain crashed")
             reply = "Something went wrong while I was thinking."
+        reply = clean_for_speech(reply) or "I'm not sure what to say."
         self.conversation.add_assistant(reply)
         self.mouth.say(reply)
         return True

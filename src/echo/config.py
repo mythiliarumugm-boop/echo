@@ -43,6 +43,9 @@ class TTSConfig:
 class BrainConfig:
     provider: str = "rules"
     model: str = "gpt-4o-mini"
+    base_url: str = ""  # "" = api.openai.com; else any OpenAI-compatible endpoint
+    api_key_env: str = "OPENAI_API_KEY"  # env var NAME holding the key, never the key
+    fallback_models: tuple[str, ...] = ()  # OpenRouter only: tried in order if `model` fails
     max_history: int = 20
     fallback_to_rules: bool = True
     system_prompt: str = "You are Echo, a helpful voice assistant. Keep replies short."
@@ -71,6 +74,8 @@ def _build(cls: type, section: str, data: dict[str, Any]) -> Any:
         raise ConfigError(f"Unknown setting(s) in [{section}]: {', '.join(sorted(unknown))}")
     if "system_prompt" in values:
         values = {**values, "system_prompt": values["system_prompt"].strip()}
+    if "fallback_models" in values:
+        values = {**values, "fallback_models": tuple(values["fallback_models"])}
     return cls(**values)
 
 

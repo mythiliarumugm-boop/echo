@@ -9,7 +9,11 @@ name = "Echo"
 sample_rate = 16000     # samples per second; 16 kHz is plenty for speech
 max_wait = 6.0          # seconds to wait for you to start talking
 max_length = 15.0       # longest single utterance, in seconds
-silence_after = 1.0     # stop recording after this much quiet
+silence_after = 0.7     # stop recording after this much quiet (raise if you get cut off mid-pause)
+vad = "silero"          # "silero" = speech-detection model (ignores noise), "energy" = old loudness check
+pre_roll = 0.3          # seconds of audio kept from just before you started talking
+min_speech = 0.25       # shorter sounds (clicks, coughs) are ignored
+input_device = ""       # "" = Windows default mic; or part of its name - list them: python -m echo --list-devices
 
 [stt]
 # Speech-to-text engines, tried in order (a failing or missing one falls through):

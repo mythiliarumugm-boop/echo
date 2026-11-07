@@ -48,10 +48,18 @@ class Hit:
     kind: str
 
 
+STOPWORDS = frozenset(
+    "a an and are as at be but by can could did do does for from had has have how i if in is "
+    "it its me my of on or our please should so tell than that the their them then there these "
+    "they this to us was we were what when where which who whom why will with would you your "
+    "about any some much many just also into out up down over".split()
+)
+
+
 def _fts_query(text: str) -> str:
-    """Turn free text into a safe FTS5 OR-query of quoted words (no syntax injection)."""
+    """Turn free text into a safe FTS5 OR-query of quoted content words (no syntax injection)."""
     words = [w for w in "".join(c if c.isalnum() else " " for c in text.lower()).split()
-             if len(w) > 1]
+             if len(w) > 1 and w not in STOPWORDS]
     return " OR ".join(f'"{w}"' for w in dict.fromkeys(words))
 
 

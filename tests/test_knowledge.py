@@ -20,11 +20,15 @@ class FakeEmbedder:
     """Deterministic bag-of-words hashing embedder: same words -> similar vectors."""
 
     name = "fake-bow"
-    dim = 64
+    dim = 512  # enough buckets that unrelated words rarely collide
 
     def _vec(self, text: str) -> np.ndarray:
+        from echo.knowledge.store import STOPWORDS
+
         v = np.zeros(self.dim, dtype=np.float32)
         for word in re.findall(r"[a-z]+", text.lower()):
+            if word in STOPWORDS:
+                continue
             v[int(hashlib.md5(word.encode()).hexdigest(), 16) % self.dim] += 1.0
         n = np.linalg.norm(v)
         return v / n if n else v
@@ -121,8 +125,9 @@ def test_chunker_splits_one_giant_paragraph():
 # --- store -------------------------------------------------------------------------
 
 def test_fts_query_is_injection_safe():
-    assert _fts_query('notice" OR 1=1; DROP') == '"notice" OR "or" OR "drop"'
+    assert _fts_query('notice" OR 1=1; DROP') == '"notice" OR "drop"'
     assert _fts_query("?!") == ""
+    assert _fts_query("what is the notice period") == '"notice" OR "period"'  # stopwords dropped
 
 
 def test_store_upsert_search_delete(store):
@@ -148,9 +153,9 @@ def test_store_upsert_search_delete(store):
 
 
 def test_store_refuses_other_embedding_model(tmp_path):
-    KnowledgeStore(tmp_path / "x.db", "model-a", 64).close()
+    KnowledgeStore(tmp_path / "x.db", "model-a", 512).close()
     with pytest.raises(EmbeddingModelMismatch):
-        KnowledgeStore(tmp_path / "x.db", "model-b", 64)
+        KnowledgeStore(tmp_path / "x.db", "model-b", 512)
 
 
 # --- ingest ------------------------------------------------------------------------

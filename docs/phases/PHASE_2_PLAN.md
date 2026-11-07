@@ -142,7 +142,7 @@ Hearing comes first: it's smaller, and every voice test of RAG depends on Echo h
 | 2.2 | `feat/silero-vad` | New recorder: VAD, pre-roll, adaptive end of speech, device selection | Zero clipped first words on the eval set |
 | 2.3 | `feat/whisper-stt` | Groq Whisper provider, `FallbackSTT`, local faster-whisper, hallucination guard | WER ≤ half the Google baseline |
 | 2.4 | `feat/knowledge-store` | Store, embedder, loaders, chunker, `python -m echo ingest` | 100 mixed files indexed. Re-running skips unchanged files |
-| 2.5 | `feat/rag-retrieval` | Retriever, ContextBuilder, `search_knowledge` skill | RAG eval ≥ 80 % (see §5) |
+| 2.5 | `feat/rag-retrieval` | Retriever, ContextBuilder, `search_knowledge` skill | RAG eval ≥ 80 % (see §5). **Live on sample docs:** 8/8 correct, incl. a follow-up, an unknown item ("I don't have that") and an injection document (ignored). Sources named. ~700–900 tokens/request, so Groq's 8k TPM allows about 9–11 requests/min: fine at voice pace, and rapid typing falls back to OpenRouter with a spoken notice |
 | 2.6 | `feat/personal-facts` | `remember_fact` / `list_facts` / `forget_fact` | Facts recalled correctly in a new session |
 | 2.7 | `feat/episodic-memory` | Save sessions, end-of-session summary, searchable history | "What did we talk about yesterday?" works |
 | 2.8 | `feat/vocab-biasing` | Names from facts fed into the Whisper prompt | Name WER improves on the eval set |

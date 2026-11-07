@@ -100,6 +100,17 @@ def test_openai_brain_runs_tools_then_answers(executor, registry, no_side_effect
     }
 
 
+def test_fallback_models_sent_only_when_configured(executor, registry):
+    client = FakeClient([_completion("a"), _completion("b")])
+    plain = OpenAIBrain(executor, registry, "m1", "sys", client=client)
+    routed = OpenAIBrain(executor, registry, "m1", "sys", client=client,
+                         fallback_models=("m2", "m3"))
+    ask(plain, "hi")
+    ask(routed, "hi")
+    assert "extra_body" not in client.requests[0]
+    assert client.requests[1]["extra_body"] == {"models": ["m1", "m2", "m3"]}
+
+
 def test_openai_brain_stops_after_max_rounds(executor, registry):
     loop = [_completion(tool_calls=[_tool_call(f"c{i}", "get_time", {})]) for i in range(5)]
     brain, _ = make_brain(executor, registry, loop)

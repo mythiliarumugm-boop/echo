@@ -3,6 +3,13 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Added
+- The brain works with any OpenAI-compatible API through `[brain].base_url` and `api_key_env`. OpenRouter (free models) is the default, and Groq, Gemini and OpenAI presets are included.
+- `[brain].fallback_models`: OpenRouter tries backup models when the primary is rate-limited.
+
+### Fixed
+- A crash on Windows consoles when an LLM reply contained characters outside cp1252 (e.g. U+202F in "6:42 PM").
+- Replies are cleaned of markdown, curly quotes and odd spaces before they are printed or spoken.
 
 ## [0.2.0] - 2026-11-06
 ### Added

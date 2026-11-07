@@ -1,5 +1,8 @@
 """Cloud LLM brain using the OpenAI Chat Completions API with tool calling.
 
+Works with OpenAI itself and with any OpenAI-compatible endpoint (Groq, Google
+Gemini, OpenRouter, a local Ollama server, ...) by setting `base_url`.
+
 Skills from the registry are offered to the model as tools. When the model asks
 for one, it is run through the ToolExecutor (so the safety policy applies) and
 the result is fed back until the model produces a final spoken answer.
@@ -28,6 +31,9 @@ class OpenAIBrain:
         system_prompt: str,
         client: Any | None = None,
         max_tool_rounds: int = 5,
+        api_key: str | None = None,
+        base_url: str | None = None,
+        fallback_models: tuple[str, ...] = (),
     ) -> None:
         if client is None:
             try:
@@ -36,13 +42,14 @@ class OpenAIBrain:
                 raise BrainError(
                     "The openai package is not installed. Run: pip install -e .[openai]"
                 ) from exc
-            client = OpenAI()  # reads OPENAI_API_KEY from the environment
+            client = OpenAI(api_key=api_key, base_url=base_url or None)
         self.client = client
         self.executor = executor
         self.registry = registry
         self.model = model
         self.system_prompt = system_prompt
         self.max_tool_rounds = max_tool_rounds
+        self.fallback_models = tuple(fallback_models)
 
     def tool_definitions(self) -> list[dict[str, Any]]:
         return [
@@ -64,6 +71,9 @@ class OpenAIBrain:
 
         tools = self.tool_definitions()
         extra: dict[str, Any] = {"tools": tools} if tools else {}
+        if self.fallback_models:
+            # OpenRouter model routing: try these in order if the primary is down/rate-limited.
+            extra["extra_body"] = {"models": [self.model, *self.fallback_models]}
 
         for _ in range(self.max_tool_rounds):
             try:

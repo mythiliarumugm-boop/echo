@@ -7,9 +7,20 @@ import pytest
 from echo.brain.rules import RuleBasedBrain
 from echo.config import load_settings
 from echo.core.conversation import Conversation
-from echo.core.orchestrator import Assistant, greeting, is_affirmative, is_exit_command
+from echo.core.orchestrator import (
+    Assistant,
+    clean_for_speech,
+    greeting,
+    is_affirmative,
+    is_exit_command,
+)
 from echo.errors import ConfigError
 from tests.conftest import RecordingOutput, ScriptedInput
+
+
+def test_clean_for_speech():
+    assert clean_for_speech("It is 6:42 PM — **nice**") == "It is 6:42 PM - nice"
+    assert clean_for_speech("**") == ""
 
 
 def test_conversation_keeps_only_recent_messages():

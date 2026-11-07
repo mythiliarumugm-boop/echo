@@ -80,7 +80,7 @@ def test_openai_brain_plain_answer(executor, registry):
     req = client.requests[0]
     assert req["messages"][0] == {"role": "system", "content": "be brief"}
     assert req["messages"][-1] == {"role": "user", "content": "hey"}
-    assert {t["function"]["name"] for t in req["tools"]} >= {"get_time", "web_search"}
+    assert {t["function"]["name"] for t in req["tools"]} >= {"get_time", "open_google_search"}
 
 
 def test_openai_brain_runs_tools_then_answers(executor, registry, no_side_effects):
@@ -88,7 +88,7 @@ def test_openai_brain_runs_tools_then_answers(executor, registry, no_side_effect
         executor,
         registry,
         [
-            _completion(tool_calls=[_tool_call("c1", "web_search", {"query": "cats"})]),
+            _completion(tool_calls=[_tool_call("c1", "open_google_search", {"query": "cats"})]),
             _completion("I've opened a search for cats."),
         ],
     )

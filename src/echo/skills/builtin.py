@@ -43,7 +43,7 @@ def tell_joke() -> str:
     return random.choice(JOKES)
 
 
-def web_search(query: str) -> str:
+def open_google_search(query: str) -> str:
     query = query.strip()
     if not query:
         return "Nothing to search for."
@@ -79,9 +79,12 @@ def register_builtin_skills(registry: SkillRegistry) -> SkillRegistry:
         Skill("get_date", "Tell today's date.", get_date),
         Skill("tell_joke", "Tell a short programming joke.", tell_joke),
         Skill(
-            "web_search",
-            "Open a Google search in the browser.",
-            web_search,
+            "open_google_search",
+            "Open a Google results page in the user's web browser for them to read. "
+            "This returns NO information to you. Use it ONLY when the user explicitly "
+            "asks to search Google, search the web, or look something up in the browser. "
+            "Never use it to answer a question yourself.",
+            open_google_search,
             one_string("query", "What to search for."),
         ),
         Skill(

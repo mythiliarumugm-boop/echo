@@ -50,7 +50,17 @@ def build_channels(settings: Settings, text_mode: bool) -> tuple[InputChannel, O
     else:
         raise ConfigError(f"Unknown text-to-speech provider: {settings.tts.provider}")
 
-    return VoiceInput(MicrophoneRecorder(settings.audio), stt), VoiceOutput(tts, name)
+    keepalive = None
+    if settings.tts.keep_audio_awake:
+        from echo.speech.keepalive import AudioKeepAlive
+
+        keepalive = AudioKeepAlive()
+        keepalive.start()
+
+    return (
+        VoiceInput(MicrophoneRecorder(settings.audio), stt),
+        VoiceOutput(tts, name, keepalive=keepalive),
+    )
 
 
 def build_brain(settings: Settings, executor: ToolExecutor, registry: SkillRegistry) -> Brain:

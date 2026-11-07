@@ -105,14 +105,22 @@ def normalize(text: str) -> str:
         return number_to_words(int(m[1])) + minutes
 
     text = text.lower().replace("’", "'")
-    text = re.sub(r"\b(\d{1,2}):(\d{2})\b", clock, text)
+    text = re.sub(r"\b(\d{1,2})[:.](\d{2})\b", clock, text)            # 5:30 and 5.30
+    text = re.sub(r"\b(\d+)\s*([ap])\.?m\.?\b", r"\1 \2m", text)          # 10am -> 10 am
     text = re.sub(r"\b(\d+)(st|nd|rd|th)\b", lambda m: ordinal_words(int(m[1])), text)
     text = re.sub(r"\b\d+\b", lambda m: number_to_words(int(m[0])), text)
     text = re.sub(r"\ba\.?m\.?\b", "am", text)
     text = re.sub(r"\bp\.?m\.?\b", "pm", text)
     text = text.replace("-", " ")
     text = re.sub(r"[^\w\s']", " ", text)
-    return " ".join(text.split())
+    words = [SPELLING.get(w, w) for w in text.split()]
+    return re.sub(r"\bwi fi\b", "wifi", " ".join(words))
+
+
+# British vs American spellings are not recognition errors.
+SPELLING = {"kilometres": "kilometers", "kilometre": "kilometer", "summarise": "summarize",
+            "summarised": "summarized", "colour": "color", "favourite": "favorite",
+            "centre": "center", "metres": "meters", "organise": "organize"}
 
 
 def word_errors(reference: str, hypothesis: str) -> tuple[int, int]:

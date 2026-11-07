@@ -18,7 +18,7 @@ Status: **Planned** · Last updated: 2026-11-06 · Previous: Phase 1 (v0.2, modu
 ### Out of scope for Phase 2
 Running tasks and system controls, wake word, ElevenLabs TTS, email/calendar, multi-user.
 
-**Browsing the PC is not RAG** (decided 2026-11-06, after a user test). RAG answers from the *contents* of documents the user puts in the knowledge folder. Questions like "what's in my C drive?" or "what projects are on my laptop?" need file-system browsing. That's planned as the first item of Phase 3: read-only `list_folder` / `find_files` skills limited to allowed folders. Until then, Echo should say clearly what it can see.
+**File access moves to Phase 3** (decided 2026-11-06, after a user test). RAG in Phase 2 answers from the *contents* of documents in the knowledge folder. The user prefers not to copy files there, and wants Echo to work with files where they already are. Both options move to Phase 3 and will be built together, because they share an allowed-folders list and a sensitive-file filter: **(A)** index chosen folders in place, and **(B)** browse and read files on demand (`list_folder`, `find_files`, `read_file`).
 
 ---
 
@@ -158,7 +158,7 @@ Hearing comes first: it's smaller, and every voice test of RAG depends on Echo h
 | Hearing | WER on your 30-phrase set | **≤ 50 % of the Google baseline**, ideally under 8 % |
 | Hearing | Clipped first words | 0 / 30 |
 | Hearing | Phantom transcripts on 2 minutes of room noise | 0 |
-| RAG | 20-question set about your own files | ≥ 16 correct, **with the right source named** |
+| RAG | 20-question set about your own files | **Moved to Phase 3** (decided 2026-11-06): the user doesn't want copies in a separate folder, so it's measured once Echo can index or read files in place. Phase 2 proved the mechanism on sample documents: 8/8 correct, sources named, injection ignored |
 | Memory | Facts told in one session, asked in the next | 10 / 10 |
 | Memory | "What did we talk about…" for the last 3 sessions | Correct summary |
 | Speed | End of speech → Echo starts talking (p50) | Under 3.5 s with RAG on |

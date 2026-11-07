@@ -60,9 +60,12 @@ class BrainConfig:
     base_url: str = ""  # "" = api.openai.com; else any OpenAI-compatible endpoint
     api_key_env: str = "OPENAI_API_KEY"  # env var NAME holding the key, never the key
     fallback_models: tuple[str, ...] = ()  # OpenRouter only: tried in order if `model` fails
+    extra_body: dict[str, Any] = field(default_factory=dict)  # provider-specific request options
+    timeout: float = 10.0  # seconds before giving up on this brain and using the backup
     max_history: int = 20
     fallback_to_rules: bool = True
     system_prompt: str = "You are Echo, a helpful voice assistant. Keep replies short."
+    backup: BrainConfig | None = None  # [brain.backup]: another LLM to try before the rules
 
 
 @dataclass(frozen=True)
@@ -91,6 +94,9 @@ def _build(cls: type, section: str, data: dict[str, Any]) -> Any:
     for key in ("fallback_models", "providers", "vocabulary"):
         if key in values:
             values = {**values, key: tuple(values[key])}
+    if cls is BrainConfig and isinstance(values.get("backup"), dict):
+        sub = f"{section}.backup"
+        values = {**values, "backup": _build(BrainConfig, sub, {sub: values["backup"]})}
     return cls(**values)
 
 

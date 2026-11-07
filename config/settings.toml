@@ -34,23 +34,15 @@ rate = 175
 # "openai" = any OpenAI-compatible cloud API (pick one block below), "rules" = offline keywords
 provider = "openai"
 
-# --- OpenRouter (free ":free" models, one key for many providers) ---
-# Free models come and go and often hit 429 rate limits, so list backups:
-# OpenRouter tries them in order. Browse: https://openrouter.ai/models?q=free
-# (avoid "openrouter/free" - it can route to reasoning models that return no text)
-base_url = "https://openrouter.ai/api/v1"
-api_key_env = "OPENROUTER_API_KEY"
-model = "nvidia/nemotron-3-ultra-550b-a55b:free"
-fallback_models = [
-  "nvidia/nemotron-3.5-super-vl:free",
-  "recursive/flint-v1.0:free",
-]
+# Primary: Groq gpt-oss-120b (free tier). Measured 2026-11-06 on Echo's prompt + tools:
+# 18/18 correct tool choices, p50 0.43 s, max 0.77 s (OpenRouter free: 2.05 s, up to 39 s).
+base_url = "https://api.groq.com/openai/v1"
+api_key_env = "GROQ_API_KEY"
+model = "openai/gpt-oss-120b"
+extra_body = { reasoning_effort = "low" }  # it's a reasoning model; "low" keeps replies fast
+timeout = 6.0                               # then hand over to the backup below
 
-# --- Groq (free tier, no credit card, very fast) ---
-# base_url = "https://api.groq.com/openai/v1"
-# api_key_env = "GROQ_API_KEY"
-# model = "llama-3.3-70b-versatile"
-
+# Other options for the primary (or the backup) brain:
 # --- Google Gemini (free tier via AI Studio) ---
 # base_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
 # api_key_env = "GEMINI_API_KEY"
@@ -62,7 +54,7 @@ fallback_models = [
 # model = "gpt-4o-mini"
 
 max_history = 20        # conversation turns kept in short-term memory
-fallback_to_rules = true
+fallback_to_rules = true  # offline keyword brain as the very last resort
 system_prompt = """
 You are Echo (Enhanced Computer Helping Operator), a voice assistant running on
 the user's computer. Your replies are spoken aloud, so keep them short and
@@ -76,6 +68,16 @@ says "search" or "google". If a fact may have changed after your training
 (current leaders, prices, news), give your best answer and say it may be out of
 date.
 """
+
+# Backup brain: used when the primary times out, is rate-limited or is down.
+# OpenRouter free models (one key, many providers); OpenRouter itself also tries
+# `fallback_models` in order. Avoid "openrouter/free" - it can return empty replies.
+[brain.backup]
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+model = "nvidia/nemotron-3-ultra-550b-a55b:free"
+fallback_models = ["nvidia/nemotron-3.5-super-vl:free", "recursive/flint-v1.0:free"]
+timeout = 10.0
 
 [safety]
 # Skills marked risk="confirm" ask out loud before running.

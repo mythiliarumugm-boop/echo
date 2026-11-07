@@ -4,6 +4,11 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 ### Added
+- Past-conversation memory (milestone 2.7): each session is saved locally as it happens and summarised by the LLM when you say goodbye (offline: a list of what you asked). Summaries are indexed as "a past conversation". New `recall_conversations` skill for "today / yesterday / this week / last week / a date". Sessions cut short are summarised at the next start. `[memory]` settings.
+- The LLM is told the current date and time, so "due Friday" and "yesterday" make sense.
+- Reply clean-up drops an accidentally repeated sentence and normalises non-breaking hyphens.
+
+### Added
 - `python -m echo.evals.stt record|score`: record 30 test phrases in your own voice, then measure word error rate and latency for each speech-to-text provider (milestone 2.1).
 - Whisper speech recognition (milestone 2.3): `[stt].providers` is a fallback chain, default Groq `whisper-large-v3-turbo` → local `faster-whisper small.en` → Google. Includes `[stt].vocabulary` hints and a hallucination filter. Engines without a key or model are skipped at startup.
 - Silero VAD recorder (milestone 2.2): the mic stays open all session, 0.3 s pre-roll so the first word isn't clipped, ends 0.7 s after you stop (was 1.0 s plus 0.5 s calibration each turn), ignores clicks and noise. `[audio].vad = "energy"` restores the old recorder. `python -m echo --list-devices` and `[audio].input_device` select the mic.

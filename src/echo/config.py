@@ -97,6 +97,12 @@ class KnowledgeConfig:
 
 
 @dataclass(frozen=True)
+class MemoryConfig:
+    save_conversations: bool = True  # summaries go into the local knowledge index
+    min_user_turns: int = 2          # shorter sessions are not kept
+
+
+@dataclass(frozen=True)
 class Settings:
     assistant: AssistantConfig = field(default_factory=AssistantConfig)
     audio: AudioConfig = field(default_factory=AudioConfig)
@@ -106,6 +112,7 @@ class Settings:
     safety: SafetyConfig = field(default_factory=SafetyConfig)
     notices: NoticesConfig = field(default_factory=NoticesConfig)
     knowledge: KnowledgeConfig = field(default_factory=KnowledgeConfig)
+    memory: MemoryConfig = field(default_factory=MemoryConfig)
 
 
 def resolve_path(value: str) -> Path:
@@ -153,4 +160,5 @@ def load_settings(path: str | Path | None = None) -> Settings:
         safety=_build(SafetyConfig, "safety", data),
         notices=_build(NoticesConfig, "notices", data),
         knowledge=_build(KnowledgeConfig, "knowledge", data),
+        memory=_build(MemoryConfig, "memory", data),
     )

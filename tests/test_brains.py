@@ -78,7 +78,9 @@ def test_openai_brain_plain_answer(executor, registry):
     brain, client = make_brain(executor, registry, [_completion("Hi there!")])
     assert ask(brain, "hey") == "Hi there!"
     req = client.requests[0]
-    assert req["messages"][0] == {"role": "system", "content": "be brief"}
+    system = req["messages"][0]
+    assert system["role"] == "system" and system["content"].startswith("be brief")
+    assert "Current date and time:" in system["content"]  # the model knows today's date
     assert req["messages"][-1] == {"role": "user", "content": "hey"}
     assert {t["function"]["name"] for t in req["tools"]} >= {"get_time", "open_google_search"}
 

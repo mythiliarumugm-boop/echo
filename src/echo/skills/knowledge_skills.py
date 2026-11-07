@@ -36,6 +36,7 @@ def register_knowledge_skills(
     refresh: Callable[[], str] | None = None,
     facts: FactMemory | None = None,
     folder: Path | None = None,
+    episodes=None,
 ) -> SkillRegistry:
     def file_count() -> int:
         return retriever.store.stats()["files"]
@@ -105,5 +106,17 @@ def register_knowledge_skills(
             _query_schema("query", "Words identifying the fact to forget."),
             risk=Risk.CONFIRM,
             confirm_question=forget_question,
+        ))
+    if episodes is not None:
+        registry.register(Skill(
+            "recall_conversations",
+            "Recall summaries of past conversations with the user by date. Use for questions "
+            "like 'what did we talk about yesterday?' or 'last week'.",
+            lambda when="recent": episodes.recall(when),
+            {"type": "object", "properties": {"when": {
+                "type": "string",
+                "description": "today, yesterday, this week, last week, recent, or YYYY-MM-DD"}},
+             "required": ["when"]},
+            risk=Risk.SAFE,
         ))
     return registry

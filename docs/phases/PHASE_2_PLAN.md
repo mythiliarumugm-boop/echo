@@ -146,6 +146,7 @@ Hearing comes first: it's smaller, and every voice test of RAG depends on Echo h
 | 2.6 | `feat/personal-facts` | `remember_fact` / `list_facts` / `forget_fact` | Facts recalled correctly in a new session |
 | 2.7 | `feat/episodic-memory` | Save sessions, end-of-session summary, searchable history | "What did we talk about yesterday?" works |
 | 2.8 | `feat/vocab-biasing` | Names from facts fed into the Whisper prompt | Name WER improves on the eval set |
+| 2.9 | `feat/fast-replies` | Cut LLM wait, which was measured at 2–5 s typical and up to 39 s when the free model is queued: per-request timeout with fast fallback, a faster free LLM (e.g. on Groq), speaking the first sentence while the rest is generated | p50 LLM time under 1.5 s. No silent waits over 8 s |
 | — | `chore/release-v0.3.0` | Docs, changelog, tag `v0.3.0` | All exit criteria met |
 
 ## 5. Exit criteria for v0.3.0

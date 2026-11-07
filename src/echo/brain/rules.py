@@ -23,7 +23,9 @@ class RuleBasedBrain:
             query = text.split("search", 1)[1]
             query = query.replace("google", "").strip()
             query = query.removeprefix("for").strip()
-            return run("web_search", {"query": query}) if query else "What should I search for?"
+            if not query:
+                return "What should I search for?"
+            return run("open_google_search", {"query": query})
 
         if "open" in words:
             for site in WEBSITES:

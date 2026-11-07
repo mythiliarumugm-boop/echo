@@ -8,9 +8,10 @@ from echo.skills.base import Risk, Skill, SkillRegistry
 
 
 def test_builtin_skills_are_registered(registry):
-    assert {"get_time", "get_date", "tell_joke", "web_search", "open_website", "open_app"} <= {
-        s.name for s in registry
+    expected = {
+        "get_time", "get_date", "tell_joke", "open_google_search", "open_website", "open_app"
     }
+    assert expected <= {s.name for s in registry}
 
 
 def test_duplicate_registration_rejected(registry):
@@ -18,8 +19,8 @@ def test_duplicate_registration_rejected(registry):
         registry.register(Skill("get_time", "dup", lambda: ""))
 
 
-def test_web_search_opens_encoded_url(executor, no_side_effects):
-    assert executor.execute("web_search", {"query": "python & ai"}) == (
+def test_open_google_search_opens_encoded_url(executor, no_side_effects):
+    assert executor.execute("open_google_search", {"query": "python & ai"}) == (
         "Searching Google for python & ai."
     )
     assert no_side_effects == ["https://www.google.com/search?q=python+%26+ai"]

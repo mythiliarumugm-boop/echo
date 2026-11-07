@@ -3,6 +3,8 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Added
+- `python -m echo.evals.stt record|score`: record 30 test phrases in your own voice, then measure word error rate and latency for each speech-to-text provider (milestone 2.1).
 ### Fixed
 - Questions like "tell me about…" opened a Google tab instead of being answered. The system prompt now says to answer from the model's own knowledge, and the skill is renamed `web_search` → `open_google_search`, with a description saying it returns no information. Live check: 18/18 correct tool choices (previously 2/5 knowledge questions answered).### Added
 - The brain works with any OpenAI-compatible API through `[brain].base_url` and `api_key_env`. OpenRouter (free models) is the default, and Groq, Gemini and OpenAI presets are included.

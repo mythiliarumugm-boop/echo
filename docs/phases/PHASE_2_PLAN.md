@@ -59,7 +59,7 @@ mic ─▶ ring buffer (300 ms pre-roll) ─▶ Silero VAD (ONNX) ─▶ utteran
 
 ### 2.3 Measuring it
 
-- `scripts/eval_stt.py` records you reading **30 test phrases** (commands, names, long sentences, quiet speech) into `data/eval/`, which is git-ignored because it's your voice.
+- `python -m echo.evals.stt record` records you reading **30 test phrases** (commands, names, long sentences, quiet speech) into `data/eval/`, which is git-ignored because it's your voice.
 - It then computes the **word error rate (WER)** for each STT provider with `jiwer`, along with latency.
 - We measure the Google baseline **first**, before changing anything.
 
@@ -138,7 +138,7 @@ Hearing comes first: it's smaller, and every voice test of RAG depends on Echo h
 | # | Branch | Deliverable | Done when |
 |---|---|---|---|
 | 2.0 | `spike/phase2-stack` | Confirm `sqlite-vec` loads in Windows Python 3.14, fastembed model downloads, Silero ONNX runs, Groq key works | A short findings note. **Not merged** |
-| 2.1 | `feat/stt-eval` | `eval_stt.py` + 30-phrase set + **Google baseline WER** | Baseline numbers recorded in this doc |
+| 2.1 | `feat/stt-eval` | `python -m echo.evals.stt` + 30-phrase set + **Google baseline WER** | Baseline numbers recorded in this doc |
 | 2.2 | `feat/silero-vad` | New recorder: VAD, pre-roll, adaptive end of speech, device selection | Zero clipped first words on the eval set |
 | 2.3 | `feat/whisper-stt` | Groq Whisper provider, `FallbackSTT`, local faster-whisper, hallucination guard | WER ≤ half the Google baseline |
 | 2.4 | `feat/knowledge-store` | Store, embedder, loaders, chunker, `python -m echo ingest` | 100 mixed files indexed. Re-running skips unchanged files |

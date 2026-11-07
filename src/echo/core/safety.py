@@ -32,6 +32,11 @@ class PermissionPolicy:
 
     @staticmethod
     def describe(skill: Skill, args: dict[str, Any]) -> str:
+        if skill.confirm_question is not None:
+            try:
+                return skill.confirm_question(args)
+            except Exception:  # fall back to the generic wording rather than skip the check
+                pass
         detail = ", ".join(f"{k} {v}" for k, v in args.items())
         action = skill.description.rstrip(".")
         return f"Should I {action[0].lower()}{action[1:]}{f' ({detail})' if detail else ''}?"

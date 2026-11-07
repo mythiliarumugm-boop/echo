@@ -15,7 +15,7 @@ from echo.brain.base import Brain
 from echo.brain.fallback import FallbackBrain
 from echo.brain.rules import RuleBasedBrain
 from echo.channels.base import InputChannel, OutputChannel
-from echo.config import PROJECT_ROOT, Settings
+from echo.config import PROJECT_ROOT, Settings, resolve_path
 from echo.core.conversation import Conversation
 from echo.core.executor import ToolExecutor
 from echo.core.notices import ServiceNotices
@@ -128,6 +128,7 @@ def build_brain(
     executor: ToolExecutor,
     registry: SkillRegistry,
     notices: ServiceNotices | None = None,
+    context_provider=None,
 ) -> Brain:
     cfg = settings.brain
     rules = RuleBasedBrain(executor, settings.assistant.name)
@@ -161,6 +162,7 @@ def build_brain(
                 timeout=llm_cfg.timeout,
                 name=f"{label}:{llm_cfg.model}",
                 notices=notices,
+                context_provider=context_provider,
             )
         )
 
@@ -175,10 +177,50 @@ def build_brain(
     return brain
 
 
+def build_knowledge(settings: Settings, registry: SkillRegistry):
+    """Open the local knowledge index; register its skills; return the context provider.
+
+    Returns None (and Echo works exactly as before) if knowledge is disabled or the
+    optional `rag` dependencies are missing.
+    """
+    cfg = settings.knowledge
+    if not cfg.enabled:
+        return None
+    try:
+        from echo.knowledge.context import ContextBuilder
+        from echo.knowledge.embedder import FastEmbedEmbedder
+        from echo.knowledge.ingest import ingest_folder
+        from echo.knowledge.retriever import Retriever
+        from echo.knowledge.store import KnowledgeStore
+        from echo.skills.knowledge_skills import register_knowledge_skills
+
+        embedder = FastEmbedEmbedder(cfg.embed_model, resolve_path(cfg.model_cache))
+        store = KnowledgeStore(resolve_path(cfg.db_path), embedder.name, embedder.dim)
+    except Exception as exc:
+        log.warning("personal knowledge disabled: %s", exc)
+        return None
+
+    retriever = Retriever(store, embedder, cfg.min_score)
+    folder = resolve_path(cfg.folder)
+
+    def refresh() -> str:
+        if not folder.is_dir():
+            return f"The knowledge folder {folder} doesn't exist yet."
+        report = ingest_folder(store, embedder, folder, cfg.exclude, cfg.max_file_mb,
+                               cfg.chunk_words, cfg.overlap_words)
+        return f"Knowledge folder re-indexed: {report.summary()}."
+
+    register_knowledge_skills(registry, retriever, refresh)
+    stats = store.stats()
+    log.info("knowledge: %(files)d files, %(facts)d facts, %(chunks)d chunks", stats)
+    return ContextBuilder(retriever, cfg.top_k, cfg.max_context_chars)
+
+
 def build_assistant(settings: Settings, text_mode: bool = False) -> Assistant:
     notices = ServiceNotices(settings.notices.spoken, settings.notices.usage_warning)
     ears, mouth = build_channels(settings, text_mode, notices)
     registry = register_builtin_skills(SkillRegistry())
+    context_provider = build_knowledge(settings, registry)
 
     assistant_ref: list[Assistant] = []
 
@@ -187,7 +229,7 @@ def build_assistant(settings: Settings, text_mode: bool = False) -> Assistant:
 
     policy = PermissionPolicy(confirm if settings.safety.confirm_by_voice else None)
     executor = ToolExecutor(registry, policy)
-    brain = build_brain(settings, executor, registry, notices)
+    brain = build_brain(settings, executor, registry, notices, context_provider)
 
     assistant = Assistant(
         settings.assistant.name,

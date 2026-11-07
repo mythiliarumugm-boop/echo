@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from echo.core.conversation import Conversation
@@ -39,11 +40,13 @@ class OpenAIBrain:
         timeout: float = 10.0,
         name: str = "llm",
         notices: ServiceNotices | None = None,
+        context_provider: Callable[[Conversation], str | None] | None = None,
     ) -> None:
         provider = provider_from_url(base_url)
         self.service = f"{provider} language model"
         self.as_backup = f"the {provider} language model"
         self.notices = notices
+        self.context_provider = context_provider  # e.g. personal knowledge (RAG)
         if client is None:
             try:
                 from openai import OpenAI
@@ -92,6 +95,9 @@ class OpenAIBrain:
 
     def respond(self, conversation: Conversation) -> str:
         messages: list[dict[str, Any]] = [{"role": "system", "content": self.system_prompt}]
+        context = self.context_provider(conversation) if self.context_provider else None
+        if context:
+            messages.append({"role": "system", "content": context})
         messages += [{"role": m.role, "content": m.content} for m in conversation.messages]
 
         tools = self.tool_definitions()

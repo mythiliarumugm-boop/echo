@@ -24,6 +24,10 @@ providers = ["groq", "local", "google"]
 language = "en-US"
 # Words Whisper should expect - the assistant's name plus people/places you mention.
 vocabulary = ["Echo"]
+# Opt-in: also hint the names found in facts you asked Echo to remember
+# ("remember that my manager is Kavya Raghunathan"), so Whisper spells them right.
+# The names are sent with your recordings to the speech service (Groq, or local).
+learn_names_from_facts = false
 local_model_path = "data/models/whisper/models--Systran--faster-whisper-small.en"
 
 [tts]

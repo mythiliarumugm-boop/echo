@@ -39,6 +39,7 @@ class STTConfig:
     providers: tuple[str, ...] = ("groq", "local", "google")
     language: str = "en-US"
     vocabulary: tuple[str, ...] = ("Echo",)  # words Whisper should expect (names, places)
+    learn_names_from_facts: bool = False      # opt-in: add names from saved facts as hints
     groq_base_url: str = "https://api.groq.com/openai/v1"
     groq_model: str = "whisper-large-v3-turbo"
     groq_api_key_env: str = "GROQ_API_KEY"

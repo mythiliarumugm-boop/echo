@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from echo.core.notices import ServiceNotices, provider_from_url
@@ -29,7 +30,7 @@ class WhisperAPISpeechToText:
         base_url: str = "https://api.groq.com/openai/v1",
         model: str = "whisper-large-v3-turbo",
         language: str = "en",
-        prompt: str | None = None,
+        prompt: str | Callable[[], str | None] | None = None,
         timeout: float = 8.0,
         client: Any | None = None,
         notices: ServiceNotices | None = None,
@@ -48,6 +49,10 @@ class WhisperAPISpeechToText:
         self.language = language.split("-")[0]
         self.prompt = prompt
 
+    def current_prompt(self) -> str | None:
+        """The prompt may be fixed text or a provider rebuilt every turn (names from facts)."""
+        return self.prompt() if callable(self.prompt) else self.prompt
+
     def transcribe(self, clip: AudioClip) -> str:
         kwargs: dict[str, Any] = {
             "model": self.model,
@@ -56,8 +61,9 @@ class WhisperAPISpeechToText:
             "response_format": "verbose_json",
             "temperature": 0.0,
         }
-        if self.prompt:
-            kwargs["prompt"] = self.prompt
+        prompt = self.current_prompt()
+        if prompt:
+            kwargs["prompt"] = prompt
         try:
             api = self.client.audio.transcriptions
             raw_api = getattr(api, "with_raw_response", None)

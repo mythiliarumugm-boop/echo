@@ -10,6 +10,8 @@ UNKNOWN_REPLY = "I don't know how to do that yet, but I'm learning."
 
 
 class RuleBasedBrain:
+    service = "offline keyword mode"
+    as_backup = "offline keyword mode, which only understands simple commands"
     def __init__(self, executor: ToolExecutor, assistant_name: str = "Echo") -> None:
         self.executor = executor
         self.name = assistant_name

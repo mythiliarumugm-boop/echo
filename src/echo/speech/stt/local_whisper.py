@@ -16,6 +16,8 @@ log = logging.getLogger(__name__)
 
 class LocalWhisperSpeechToText:
     name = "local"
+    service = "offline speech engine"
+    as_backup = "my offline speech engine"
 
     def __init__(
         self,
@@ -50,7 +52,7 @@ class LocalWhisperSpeechToText:
             )
             segments = list(segments)
         except Exception as exc:
-            log.warning("local Whisper failed: %s", exc)
+            log.info("local Whisper failed: %s", exc)  # notices layer warns the user
             raise SpeechServiceError("The offline speech engine failed.") from exc
 
         text = " ".join(s.text.strip() for s in segments).strip()

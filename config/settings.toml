@@ -83,3 +83,11 @@ timeout = 10.0
 # Skills marked risk="confirm" ask out loud before running.
 # If false, they are refused instead.
 confirm_by_voice = true
+
+[notices]
+# Echo says out loud (once per session per service) when a free cloud quota is
+# nearly used up, a rate limit is hit, a key is rejected or the network is down,
+# and which backup it is using instead. Everything is also written to the log file.
+spoken = true
+usage_warning = 0.1         # warn when 10% of a daily free quota is left
+log_file = "logs/echo.log"  # "" to disable

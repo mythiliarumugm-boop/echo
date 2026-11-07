@@ -81,6 +81,19 @@ class NoticesConfig:
 
 
 @dataclass(frozen=True)
+class KnowledgeConfig:
+    enabled: bool = True
+    folder: str = "~/EchoKnowledge"   # drop PDFs, Word docs, .txt and .md files here
+    db_path: str = "data/echo.db"     # local index (git-ignored)
+    embed_model: str = "BAAI/bge-small-en-v1.5"
+    model_cache: str = "data/models/fastembed"
+    exclude: tuple[str, ...] = ("~$*", "*.tmp", ".*")  # Office lock files, temp, hidden
+    max_file_mb: float = 25.0
+    chunk_words: int = 300
+    overlap_words: int = 45
+
+
+@dataclass(frozen=True)
 class Settings:
     assistant: AssistantConfig = field(default_factory=AssistantConfig)
     audio: AudioConfig = field(default_factory=AudioConfig)
@@ -89,6 +102,13 @@ class Settings:
     brain: BrainConfig = field(default_factory=BrainConfig)
     safety: SafetyConfig = field(default_factory=SafetyConfig)
     notices: NoticesConfig = field(default_factory=NoticesConfig)
+    knowledge: KnowledgeConfig = field(default_factory=KnowledgeConfig)
+
+
+def resolve_path(value: str) -> Path:
+    """Expand ~ and make project-relative paths absolute."""
+    path = Path(value).expanduser()
+    return path if path.is_absolute() else PROJECT_ROOT / path
 
 
 def _build(cls: type, section: str, data: dict[str, Any]) -> Any:
@@ -99,7 +119,7 @@ def _build(cls: type, section: str, data: dict[str, Any]) -> Any:
         raise ConfigError(f"Unknown setting(s) in [{section}]: {', '.join(sorted(unknown))}")
     if "system_prompt" in values:
         values = {**values, "system_prompt": values["system_prompt"].strip()}
-    for key in ("fallback_models", "providers", "vocabulary"):
+    for key in ("fallback_models", "providers", "vocabulary", "exclude"):
         if key in values:
             values = {**values, key: tuple(values[key])}
     if cls is BrainConfig and isinstance(values.get("backup"), dict):
@@ -129,4 +149,5 @@ def load_settings(path: str | Path | None = None) -> Settings:
         brain=_build(BrainConfig, "brain", data),
         safety=_build(SafetyConfig, "safety", data),
         notices=_build(NoticesConfig, "notices", data),
+        knowledge=_build(KnowledgeConfig, "knowledge", data),
     )

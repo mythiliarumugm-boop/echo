@@ -91,3 +91,14 @@ confirm_by_voice = true
 spoken = true
 usage_warning = 0.1         # warn when 10% of a daily free quota is left
 log_file = "logs/echo.log"  # "" to disable
+
+[knowledge]
+# Personal knowledge (RAG). Put PDF, Word (.docx), .txt and .md files in `folder`,
+# then run:  python -m echo.knowledge ingest
+# The index and embeddings stay on this PC. Only the few snippets relevant to a
+# question are sent to the language model - don't put highly sensitive files here.
+enabled = true
+folder = "~/EchoKnowledge"
+db_path = "data/echo.db"
+exclude = ["~$*", "*.tmp", ".*"]   # Office lock files, temp files, hidden files
+max_file_mb = 25

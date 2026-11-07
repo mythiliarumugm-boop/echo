@@ -18,6 +18,7 @@ from echo.channels.base import InputChannel, OutputChannel
 from echo.config import PROJECT_ROOT, Settings
 from echo.core.conversation import Conversation
 from echo.core.executor import ToolExecutor
+from echo.core.notices import ServiceNotices
 from echo.core.orchestrator import Assistant
 from echo.core.safety import PermissionPolicy
 from echo.errors import ConfigError
@@ -28,7 +29,9 @@ from echo.speech.stt.base import SpeechToText
 log = logging.getLogger(__name__)
 
 
-def build_channels(settings: Settings, text_mode: bool) -> tuple[InputChannel, OutputChannel]:
+def build_channels(
+    settings: Settings, text_mode: bool, notices: ServiceNotices | None = None
+) -> tuple[InputChannel, OutputChannel]:
     name = settings.assistant.name
     if text_mode:
         from echo.channels.console import ConsoleInput, ConsoleOutput
@@ -37,7 +40,7 @@ def build_channels(settings: Settings, text_mode: bool) -> tuple[InputChannel, O
 
     from echo.channels.voice import VoiceInput, VoiceOutput
 
-    stt = build_stt(settings)
+    stt = build_stt(settings, notices)
     recorder = build_recorder(settings)
 
     if settings.tts.provider == "pyttsx3":
@@ -71,7 +74,9 @@ def build_recorder(settings: Settings):
         return EnergyRecorder(cfg)
 
 
-def build_stt_engine(name: str, settings: Settings) -> SpeechToText | None:
+def build_stt_engine(
+    name: str, settings: Settings, notices: ServiceNotices | None = None
+) -> SpeechToText | None:
     """Build one STT engine by name, or None if it can't run here (no key / no model)."""
     cfg = settings.stt
     from echo.speech.stt.guard import vocabulary_prompt
@@ -86,7 +91,7 @@ def build_stt_engine(name: str, settings: Settings) -> SpeechToText | None:
         from echo.speech.stt.whisper_api import WhisperAPISpeechToText
 
         return WhisperAPISpeechToText(key, cfg.groq_base_url, cfg.groq_model, cfg.language,
-                                      prompt, cfg.groq_timeout)
+                                      prompt, cfg.groq_timeout, notices=notices)
     if name == "local":
         path = Path(cfg.local_model_path)
         path = path if path.is_absolute() else PROJECT_ROOT / path
@@ -106,17 +111,24 @@ def build_stt_engine(name: str, settings: Settings) -> SpeechToText | None:
     raise ConfigError(f"Unknown speech-to-text provider: {name}")
 
 
-def build_stt(settings: Settings) -> SpeechToText:
+def build_stt(settings: Settings, notices: ServiceNotices | None = None) -> SpeechToText:
     from echo.speech.stt.fallback import FallbackSpeechToText
 
-    engines = [(n, e) for n in settings.stt.providers if (e := build_stt_engine(n, settings))]
+    engines = [
+        (n, e) for n in settings.stt.providers if (e := build_stt_engine(n, settings, notices))
+    ]
     if not engines:
         raise ConfigError("No speech-to-text engine is available. Check [stt].providers.")
     log.info("speech-to-text order: %s", " -> ".join(n for n, _ in engines))
-    return engines[0][1] if len(engines) == 1 else FallbackSpeechToText(engines)
+    return FallbackSpeechToText(engines, notices)
 
 
-def build_brain(settings: Settings, executor: ToolExecutor, registry: SkillRegistry) -> Brain:
+def build_brain(
+    settings: Settings,
+    executor: ToolExecutor,
+    registry: SkillRegistry,
+    notices: ServiceNotices | None = None,
+) -> Brain:
     cfg = settings.brain
     rules = RuleBasedBrain(executor, settings.assistant.name)
 
@@ -148,6 +160,7 @@ def build_brain(settings: Settings, executor: ToolExecutor, registry: SkillRegis
                 extra_body=llm_cfg.extra_body,
                 timeout=llm_cfg.timeout,
                 name=f"{label}:{llm_cfg.model}",
+                notices=notices,
             )
         )
 
@@ -158,12 +171,13 @@ def build_brain(settings: Settings, executor: ToolExecutor, registry: SkillRegis
         chain.append(rules)
     brain = chain[-1]
     for earlier in reversed(chain[:-1]):
-        brain = FallbackBrain(earlier, brain)
+        brain = FallbackBrain(earlier, brain, notices)
     return brain
 
 
 def build_assistant(settings: Settings, text_mode: bool = False) -> Assistant:
-    ears, mouth = build_channels(settings, text_mode)
+    notices = ServiceNotices(settings.notices.spoken, settings.notices.usage_warning)
+    ears, mouth = build_channels(settings, text_mode, notices)
     registry = register_builtin_skills(SkillRegistry())
 
     assistant_ref: list[Assistant] = []
@@ -173,7 +187,7 @@ def build_assistant(settings: Settings, text_mode: bool = False) -> Assistant:
 
     policy = PermissionPolicy(confirm if settings.safety.confirm_by_voice else None)
     executor = ToolExecutor(registry, policy)
-    brain = build_brain(settings, executor, registry)
+    brain = build_brain(settings, executor, registry, notices)
 
     assistant = Assistant(
         settings.assistant.name,
@@ -181,6 +195,7 @@ def build_assistant(settings: Settings, text_mode: bool = False) -> Assistant:
         mouth,
         brain,
         Conversation(max_messages=settings.brain.max_history),
+        notices=notices,
     )
     assistant_ref.append(assistant)
     return assistant

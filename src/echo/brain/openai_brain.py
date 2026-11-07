@@ -16,6 +16,7 @@ from typing import Any
 
 from echo.core.conversation import Conversation
 from echo.core.executor import ToolExecutor
+from echo.core.notices import ServiceNotices, provider_from_url
 from echo.errors import BrainError
 from echo.skills.base import Risk, SkillRegistry
 
@@ -37,7 +38,12 @@ class OpenAIBrain:
         extra_body: dict[str, Any] | None = None,
         timeout: float = 10.0,
         name: str = "llm",
+        notices: ServiceNotices | None = None,
     ) -> None:
+        provider = provider_from_url(base_url)
+        self.service = f"{provider} language model"
+        self.as_backup = f"the {provider} language model"
+        self.notices = notices
         if client is None:
             try:
                 from openai import OpenAI
@@ -59,6 +65,16 @@ class OpenAIBrain:
         self.system_prompt = system_prompt
         self.max_tool_rounds = max_tool_rounds
         self.fallback_models = tuple(fallback_models)
+
+    def _create(self, **kwargs: Any) -> Any:
+        """Chat completion; also passes the provider's quota headers to the notices hub."""
+        api = self.client.chat.completions
+        raw_api = getattr(api, "with_raw_response", None)
+        if raw_api is None or self.notices is None:
+            return api.create(**kwargs)
+        raw = raw_api.create(**kwargs)
+        self.notices.report_usage(self.service, raw.headers)
+        return raw.parse()
 
     def tool_definitions(self) -> list[dict[str, Any]]:
         return [
@@ -89,11 +105,10 @@ class OpenAIBrain:
 
         for _ in range(self.max_tool_rounds):
             try:
-                completion = self.client.chat.completions.create(
-                    model=self.model, messages=messages, **extra
-                )
+                completion = self._create(model=self.model, messages=messages, **extra)
             except Exception as exc:
-                log.warning("LLM %s failed: %s: %s", self.name, type(exc).__name__, exc)
+                # INFO: the fallback/notices layer prints the one user-facing warning.
+                log.info("LLM %s failed: %s: %s", self.name, type(exc).__name__, exc)
                 log.debug("LLM failure details", exc_info=True)
                 raise BrainError("I'm having trouble reaching my language model.") from exc
 

@@ -74,6 +74,13 @@ class SafetyConfig:
 
 
 @dataclass(frozen=True)
+class NoticesConfig:
+    spoken: bool = True          # say rate-limit / key / network problems out loud (once each)
+    usage_warning: float = 0.1   # warn when this share of a daily free quota is left
+    log_file: str = "logs/echo.log"  # "" to disable
+
+
+@dataclass(frozen=True)
 class Settings:
     assistant: AssistantConfig = field(default_factory=AssistantConfig)
     audio: AudioConfig = field(default_factory=AudioConfig)
@@ -81,6 +88,7 @@ class Settings:
     tts: TTSConfig = field(default_factory=TTSConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
     safety: SafetyConfig = field(default_factory=SafetyConfig)
+    notices: NoticesConfig = field(default_factory=NoticesConfig)
 
 
 def _build(cls: type, section: str, data: dict[str, Any]) -> Any:
@@ -120,4 +128,5 @@ def load_settings(path: str | Path | None = None) -> Settings:
         tts=_build(TTSConfig, "tts", data),
         brain=_build(BrainConfig, "brain", data),
         safety=_build(SafetyConfig, "safety", data),
+        notices=_build(NoticesConfig, "notices", data),
     )

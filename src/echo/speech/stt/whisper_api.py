@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from echo.core.notices import ServiceNotices, provider_from_url
 from echo.errors import SpeechServiceError
 from echo.speech.audio import AudioClip
 from echo.speech.stt.audio_utils import clip_to_wav_bytes
@@ -31,7 +32,12 @@ class WhisperAPISpeechToText:
         prompt: str | None = None,
         timeout: float = 8.0,
         client: Any | None = None,
+        notices: ServiceNotices | None = None,
     ) -> None:
+        provider = provider_from_url(base_url)
+        self.service = f"{provider} speech recognition"
+        self.as_backup = f"{provider} speech recognition"
+        self.notices = notices
         if client is None:
             from openai import OpenAI
 
@@ -53,9 +59,16 @@ class WhisperAPISpeechToText:
         if self.prompt:
             kwargs["prompt"] = self.prompt
         try:
-            result = self.client.audio.transcriptions.create(**kwargs)
+            api = self.client.audio.transcriptions
+            raw_api = getattr(api, "with_raw_response", None)
+            if raw_api is not None and self.notices is not None:
+                raw = raw_api.create(**kwargs)
+                self.notices.report_usage(self.service, raw.headers)
+                result = raw.parse()
+            else:
+                result = api.create(**kwargs)
         except Exception as exc:
-            log.warning("Whisper API failed: %s", exc)
+            log.info("Whisper API failed: %s", exc)  # notices layer warns the user
             raise SpeechServiceError("The cloud speech service is unavailable.") from exc
 
         text = (getattr(result, "text", "") or "").strip()

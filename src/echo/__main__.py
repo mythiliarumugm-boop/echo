@@ -11,10 +11,11 @@ import argparse
 import dataclasses
 import logging
 import sys
+from pathlib import Path
 
 from echo import __version__
 from echo.app import build_assistant
-from echo.config import load_settings
+from echo.config import PROJECT_ROOT, load_settings
 from echo.errors import EchoError
 
 
@@ -29,6 +30,35 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def setup_logging(verbose: bool, log_file: str) -> None:
+    """Console: warnings (or everything with -v). File: info and up, rotated at 1 MB x 3."""
+    fmt = logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
+    root = logging.getLogger()
+    root.handlers.clear()
+    root.setLevel(logging.DEBUG if verbose else logging.INFO)
+
+    console = logging.StreamHandler()
+    console.setLevel(logging.DEBUG if verbose else logging.WARNING)
+    console.setFormatter(fmt)
+    root.addHandler(console)
+
+    if log_file:
+        from logging.handlers import RotatingFileHandler
+
+        path = Path(log_file)
+        path = path if path.is_absolute() else PROJECT_ROOT / path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        file_handler = RotatingFileHandler(path, maxBytes=1_000_000, backupCount=3,
+                                           encoding="utf-8")
+        file_handler.setLevel(logging.INFO)
+        file_handler.setFormatter(fmt)
+        root.addHandler(file_handler)
+
+    if not verbose:  # one INFO line per HTTP request is noise in the log file
+        for name in ("httpx", "httpx2", "httpcore", "openai", "faster_whisper"):
+            logging.getLogger(name).setLevel(logging.WARNING)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     # Windows consoles default to cp1252; LLM replies often contain characters outside it.
@@ -41,10 +71,6 @@ def main(argv: list[str] | None = None) -> int:
         print("Microphones (* = Windows default). Set [audio].input_device to use another:")
         print("\n".join(list_input_devices()))
         return 0
-    logging.basicConfig(
-        level=logging.DEBUG if args.verbose else logging.WARNING,
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-    )
 
     try:
         from dotenv import load_dotenv
@@ -55,6 +81,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         settings = load_settings(args.config)
+        setup_logging(args.verbose, settings.notices.log_file)
         if args.brain:
             settings = dataclasses.replace(
                 settings, brain=dataclasses.replace(settings.brain, provider=args.brain)

@@ -8,6 +8,7 @@ import logging
 from echo.brain.base import Brain
 from echo.channels.base import InputChannel, OutputChannel
 from echo.core.conversation import Conversation
+from echo.core.notices import ServiceNotices
 from echo.errors import EchoError
 
 log = logging.getLogger(__name__)
@@ -60,12 +61,14 @@ class Assistant:
         mouth: OutputChannel,
         brain: Brain,
         conversation: Conversation,
+        notices: ServiceNotices | None = None,
     ) -> None:
         self.name = name
         self.ears = ears
         self.mouth = mouth
         self.brain = brain
         self.conversation = conversation
+        self.notices = notices
 
     def ask_yes_no(self, question: str) -> bool:
         """Used by the safety policy to confirm risky actions."""
@@ -83,6 +86,7 @@ class Assistant:
                 self.mouth.say("Goodbye.")
                 break
             except EchoError as exc:
+                self.speak_notices()
                 self.mouth.say(str(exc))
 
     def handle(self, text: str | None) -> bool:
@@ -106,5 +110,12 @@ class Assistant:
             reply = "Something went wrong while I was thinking."
         reply = clean_for_speech(reply) or "I'm not sure what to say."
         self.conversation.add_assistant(reply)
+        self.speak_notices()
         self.mouth.say(reply)
         return True
+
+    def speak_notices(self) -> None:
+        """Say any pending service notices (rate limits, quota, key or network problems)."""
+        if self.notices is not None:
+            for message in self.notices.drain():
+                self.mouth.say(message)

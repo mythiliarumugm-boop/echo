@@ -9,6 +9,8 @@ from echo.speech.audio import AudioClip
 
 
 class GoogleSpeechToText:
+    service = "Google speech recognition"
+    as_backup = "Google speech recognition"
     def __init__(self, language: str = "en-US") -> None:
         self.language = language
         self._recognizer = sr.Recognizer()

@@ -1,4 +1,4 @@
 # Dependencies are declared in pyproject.toml. This file just installs the
 # project in editable mode with the cloud brain and developer tools:
 #   pip install -r requirements.txt
--e .[openai,speech,dev]
+-e .[openai,speech,rag,dev]

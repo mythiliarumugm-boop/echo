@@ -60,13 +60,22 @@ def build_brain(settings: Settings, executor: ToolExecutor, registry: SkillRegis
     if cfg.provider == "rules":
         return rules
     if cfg.provider == "openai":
-        if not os.environ.get("OPENAI_API_KEY"):
-            log.warning("OPENAI_API_KEY is not set; using the offline rule-based brain.")
-            print("(No OPENAI_API_KEY found - running in offline keyword mode.)")
+        api_key = os.environ.get(cfg.api_key_env, "").strip()
+        if not api_key:
+            log.warning("%s is not set; using the offline rule-based brain.", cfg.api_key_env)
+            print(f"(No {cfg.api_key_env} found in .env - running in offline keyword mode.)")
             return rules
         from echo.brain.openai_brain import OpenAIBrain
 
-        llm = OpenAIBrain(executor, registry, cfg.model, cfg.system_prompt)
+        llm = OpenAIBrain(
+            executor,
+            registry,
+            cfg.model,
+            cfg.system_prompt,
+            api_key=api_key,
+            base_url=cfg.base_url or None,
+            fallback_models=cfg.fallback_models,
+        )
         return FallbackBrain(llm, rules) if cfg.fallback_to_rules else llm
 
     raise ConfigError(f"Unknown brain provider: {cfg.provider}")

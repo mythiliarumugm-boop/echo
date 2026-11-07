@@ -20,7 +20,8 @@ htmlcov/
 .env
 config/local.toml
 
-# Runtime output
+# Runtime output & personal data (knowledge DB, model cache, voice recordings)
+data/
 logs/
 recordings/
 screenshots/

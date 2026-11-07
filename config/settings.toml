@@ -20,8 +20,36 @@ provider = "pyttsx3"    # text-to-speech: "pyttsx3" (offline, Windows SAPI voice
 rate = 175
 
 [brain]
-provider = "openai"     # "openai" (cloud LLM) or "rules" (offline keywords)
-model = "gpt-4o-mini"
+# "openai" = any OpenAI-compatible cloud API (pick one block below), "rules" = offline keywords
+provider = "openai"
+
+# --- OpenRouter (free ":free" models, one key for many providers) ---
+# Free models come and go and often hit 429 rate limits, so list backups:
+# OpenRouter tries them in order. Browse: https://openrouter.ai/models?q=free
+# (avoid "openrouter/free" - it can route to reasoning models that return no text)
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+model = "nvidia/nemotron-3-ultra-550b-a55b:free"
+fallback_models = [
+  "nvidia/nemotron-3.5-super-vl:free",
+  "recursive/flint-v1.0:free",
+]
+
+# --- Groq (free tier, no credit card, very fast) ---
+# base_url = "https://api.groq.com/openai/v1"
+# api_key_env = "GROQ_API_KEY"
+# model = "llama-3.3-70b-versatile"
+
+# --- Google Gemini (free tier via AI Studio) ---
+# base_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
+# api_key_env = "GEMINI_API_KEY"
+# model = "gemini-2.5-flash"
+
+# --- OpenAI (paid) ---
+# base_url = ""
+# api_key_env = "OPENAI_API_KEY"
+# model = "gpt-4o-mini"
+
 max_history = 20        # conversation turns kept in short-term memory
 fallback_to_rules = true
 system_prompt = """

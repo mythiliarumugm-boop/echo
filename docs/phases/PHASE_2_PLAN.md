@@ -18,6 +18,8 @@ Status: **Planned** · Last updated: 2026-11-06 · Previous: Phase 1 (v0.2, modu
 ### Out of scope for Phase 2
 Running tasks and system controls, wake word, ElevenLabs TTS, email/calendar, multi-user.
 
+**Browsing the PC is not RAG** (decided 2026-11-06, after a user test). RAG answers from the *contents* of documents the user puts in the knowledge folder. Questions like "what's in my C drive?" or "what projects are on my laptop?" need file-system browsing. That's planned as the first item of Phase 3: read-only `list_folder` / `find_files` skills limited to allowed folders. Until then, Echo should say clearly what it can see.
+
 ---
 
 ## 2. Workstream A — Clear hearing
@@ -143,7 +145,7 @@ Hearing comes first: it's smaller, and every voice test of RAG depends on Echo h
 | 2.3 | `feat/whisper-stt` | Groq Whisper provider, `FallbackSTT`, local faster-whisper, hallucination guard | WER ≤ half the Google baseline |
 | 2.4 | `feat/knowledge-store` | Store, embedder, loaders, chunker, `python -m echo ingest` | 100 mixed files indexed. Re-running skips unchanged files |
 | 2.5 | `feat/rag-retrieval` | Retriever, ContextBuilder, `search_knowledge` skill | RAG eval ≥ 80 % (see §5). **Live on sample docs:** 8/8 correct, incl. a follow-up, an unknown item ("I don't have that") and an injection document (ignored). Sources named. ~700–900 tokens/request, so Groq's 8k TPM allows about 9–11 requests/min: fine at voice pace, and rapid typing falls back to OpenRouter with a spoken notice |
-| 2.6 | `feat/personal-facts` | `remember_fact` / `list_facts` / `forget_fact` | Facts recalled correctly in a new session |
+| 2.6 | `feat/personal-facts` | `remember_fact` / `list_facts` / `forget_fact` | Facts recalled correctly in a new session. **Live:** saved 2 facts, refused a bank password, recalled both after a restart, listed them, forgot one after a spoken "yes". Offline brain also answers from facts |
 | 2.7 | `feat/episodic-memory` | Save sessions, end-of-session summary, searchable history | "What did we talk about yesterday?" works |
 | 2.8 | `feat/vocab-biasing` | Names from facts fed into the Whisper prompt | Name WER improves on the eval set |
 | 2.9 | `feat/fast-replies` | Cut LLM wait, which was measured at 2–5 s typical and up to 39 s when the free model is queued: per-request timeout with fast fallback, a faster free LLM (e.g. on Groq), speaking the first sentence while the rest is generated | p50 LLM time under 1.5 s. No silent waits over 8 s. **Done:** Groq gpt-oss-120b p50 0.43 s, max 0.77 s, 18/18. Brain chain Groq → OpenRouter → rules with 6 s / 10 s timeouts. Streaming deferred: at 0.4 s per whole reply it saves nothing audible. Revisit when RAG context makes prompts larger |

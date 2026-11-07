@@ -33,6 +33,9 @@ class Skill:
     handler: Callable[..., str]
     parameters: dict[str, Any] = field(default_factory=_empty_schema)
     risk: Risk = Risk.SAFE
+    # For CONFIRM skills: builds the exact yes/no question from the call's arguments,
+    # e.g. "Should I forget that your wifi password is in the blue notebook?"
+    confirm_question: Callable[[dict[str, Any]], str] | None = None
 
     def run(self, **kwargs: Any) -> str:
         return self.handler(**kwargs)

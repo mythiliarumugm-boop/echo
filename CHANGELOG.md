@@ -3,6 +3,9 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Changed
+- Plan: file access (index folders in place, plus browse and read on demand) and the own-files RAG eval move to Phase 3.
+
 ### Added
 - Name hints for speech recognition (milestone 2.8): proper nouns from saved facts (people, places, pets, brands) are added to the Whisper prompt, rebuilt every turn and capped at 40 words. **Opt-in:** `[stt].learn_names_from_facts = true`. On synthetic speech with 12 names from different backgrounds, exact spellings went from 1/12 to 5/12 (Groq, most misses one letter off) and 2/12 to 10/12 (local Whisper).
 - Past-conversation memory (milestone 2.7): each session is saved locally as it happens and summarised by the LLM when you say goodbye (offline: a list of what you asked). Summaries are indexed as "a past conversation". New `recall_conversations` skill for "today / yesterday / this week / last week / a date". Sessions cut short are summarised at the next start. `[memory]` settings.

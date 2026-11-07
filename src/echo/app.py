@@ -53,7 +53,11 @@ def build_channels(
     else:
         raise ConfigError(f"Unknown text-to-speech provider: {settings.tts.provider}")
 
-    return VoiceInput(recorder, stt), VoiceOutput(tts, name)
+    return (
+        VoiceInput(recorder, stt, settings.audio.continuation_wait,
+                   settings.audio.max_continuations),
+        VoiceOutput(tts, name),
+    )
 
 
 def build_recorder(settings: Settings):

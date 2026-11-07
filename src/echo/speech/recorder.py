@@ -70,7 +70,7 @@ class SileroRecorder:
             except queue.Empty:
                 break
 
-    def record(self) -> AudioClip | None:
+    def record(self, max_wait: float | None = None, flush: bool = True) -> AudioClip | None:
         cfg = self.config
         detector = UtteranceDetector(
             threshold=cfg.vad_threshold,
@@ -79,10 +79,11 @@ class SileroRecorder:
             min_speech=cfg.min_speech,
             max_length=cfg.max_length,
         )
-        self._flush()
-        self.vad.reset()
-        print("(listening...)")
-        deadline = time.monotonic() + cfg.max_wait
+        if flush:  # new turn: drop audio of Echo's own voice. Continuations keep everything.
+            self._flush()
+            self.vad.reset()
+            print("(listening...)")
+        deadline = time.monotonic() + (cfg.max_wait if max_wait is None else max_wait)
         while True:
             try:
                 frame = self._queue.get(timeout=0.5)
@@ -105,7 +106,7 @@ class EnergyRecorder:
     def __init__(self, config: AudioConfig) -> None:
         self.config = config
 
-    def record(self) -> AudioClip | None:
+    def record(self, max_wait: float | None = None, flush: bool = True) -> AudioClip | None:
         cfg = self.config
         chunk_size = int(cfg.sample_rate * CHUNK_SECONDS)
         chunks: list[np.ndarray] = []
@@ -131,7 +132,7 @@ class EnergyRecorder:
                     quiet_time += CHUNK_SECONDS
                 else:
                     waited += CHUNK_SECONDS
-                    if waited >= cfg.max_wait:
+                    if waited >= (cfg.max_wait if max_wait is None else max_wait):
                         return None
 
                 if started:

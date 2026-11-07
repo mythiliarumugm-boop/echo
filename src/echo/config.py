@@ -24,7 +24,13 @@ class AudioConfig:
     sample_rate: int = 16000
     max_wait: float = 6.0
     max_length: float = 15.0
-    silence_after: float = 1.0
+    silence_after: float = 0.7
+    vad: str = "silero"  # "silero" (speech model) or "energy" (old loudness threshold)
+    vad_model_path: str = "data/models/silero/silero_vad.onnx"
+    vad_threshold: float = 0.5
+    pre_roll: float = 0.3
+    min_speech: float = 0.25
+    input_device: str = ""  # "" = Windows default; or part of the mic's name, or its index
 
 
 @dataclass(frozen=True)

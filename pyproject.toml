@@ -18,7 +18,7 @@ dependencies = [
 
 [project.optional-dependencies]
 openai = ["openai>=1.40"]
-speech = ["faster-whisper>=1.1"]
+speech = ["faster-whisper>=1.1", "onnxruntime>=1.18"]
 dev = ["pytest>=8", "ruff>=0.5"]
 
 [project.scripts]

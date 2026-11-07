@@ -36,9 +36,9 @@ def build_channels(settings: Settings, text_mode: bool) -> tuple[InputChannel, O
         return ConsoleInput(), ConsoleOutput(name)
 
     from echo.channels.voice import VoiceInput, VoiceOutput
-    from echo.speech.recorder import MicrophoneRecorder
 
     stt = build_stt(settings)
+    recorder = build_recorder(settings)
 
     if settings.tts.provider == "pyttsx3":
         from echo.speech.tts.pyttsx3_tts import Pyttsx3TextToSpeech
@@ -47,7 +47,28 @@ def build_channels(settings: Settings, text_mode: bool) -> tuple[InputChannel, O
     else:
         raise ConfigError(f"Unknown text-to-speech provider: {settings.tts.provider}")
 
-    return VoiceInput(MicrophoneRecorder(settings.audio), stt), VoiceOutput(tts, name)
+    return VoiceInput(recorder, stt), VoiceOutput(tts, name)
+
+
+def build_recorder(settings: Settings):
+    """Silero VAD recorder, or the old energy recorder if the model can't be loaded."""
+    from echo.speech.recorder import EnergyRecorder, SileroRecorder
+
+    cfg = settings.audio
+    if cfg.vad == "energy":
+        return EnergyRecorder(cfg)
+    if cfg.vad != "silero":
+        raise ConfigError(f"Unknown [audio].vad: {cfg.vad}")
+    try:
+        from echo.speech.vad import SileroVAD, ensure_silero_model
+
+        path = Path(cfg.vad_model_path)
+        path = path if path.is_absolute() else PROJECT_ROOT / path
+        return SileroRecorder(cfg, SileroVAD(ensure_silero_model(path)))
+    except Exception as exc:  # missing onnxruntime, no network for first download, ...
+        log.warning("Silero VAD unavailable (%s); using the energy recorder", exc)
+        print("(Speech detection model unavailable - using basic loudness detection.)")
+        return EnergyRecorder(cfg)
 
 
 def build_stt_engine(name: str, settings: Settings) -> SpeechToText | None:

@@ -209,10 +209,12 @@ def build_brain(
 
 
 def build_vocabulary(settings: Settings, context_provider):
-    """[stt].vocabulary plus proper nouns from saved facts, rebuilt on every turn."""
+    """[stt].vocabulary, plus (only if [stt].learn_names_from_facts) names from saved facts."""
     from echo.knowledge.vocabulary import VocabularyProvider
 
-    facts = getattr(context_provider, "facts", None)
+    facts = None
+    if settings.stt.learn_names_from_facts:
+        facts = getattr(context_provider, "facts", None)
     texts = (lambda: [f.text for f in facts.all()]) if facts is not None else None
     return VocabularyProvider(settings.stt.vocabulary, texts)
 

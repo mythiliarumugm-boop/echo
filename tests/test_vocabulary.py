@@ -67,3 +67,22 @@ def test_local_engine_uses_live_prompt():
     stt = LocalWhisperSpeechToText("x", model=model, prompt=lambda: "Echo, Priya.")
     stt.transcribe(CLIP)
     assert model.kwargs["initial_prompt"] == "Echo, Priya."
+
+
+def _context_with_facts(*texts):
+    return SimpleNamespace(facts=SimpleNamespace(
+        all=lambda: [SimpleNamespace(text=t) for t in texts]))
+
+
+def test_names_from_facts_are_off_by_default():
+    import dataclasses
+
+    from echo.app import build_vocabulary
+    from echo.config import Settings, STTConfig
+
+    ctx = _context_with_facts("The user's manager is Kavya Raghunathan.")
+    off = build_vocabulary(Settings(), ctx)
+    assert off.prompt() == "Echo."                       # default: names are NOT used
+    on = build_vocabulary(
+        dataclasses.replace(Settings(), stt=STTConfig(learn_names_from_facts=True)), ctx)
+    assert on.prompt() == "Echo, Kavya Raghunathan."     # opted in

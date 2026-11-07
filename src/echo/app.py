@@ -201,6 +201,42 @@ def build_brain(
     return brain
 
 
+def make_summariser(brain: Brain):
+    """Summarise a transcript with the same LLMs as the brain (primary, then backup)."""
+    from echo.brain.openai_brain import OpenAIBrain
+    from echo.knowledge.episodes import SUMMARY_INSTRUCTIONS
+
+    llms: list[OpenAIBrain] = []
+    node = brain
+    while node is not None:
+        candidate = getattr(node, "primary", node)
+        if isinstance(candidate, OpenAIBrain):
+            llms.append(candidate)
+        node = getattr(node, "fallback", None)
+    if not llms:
+        return None  # offline: EpisodeMemory falls back to an extractive summary
+
+    def summarise(transcript: str) -> str:
+        transcript = transcript[-6000:]  # keep requests small for free-tier limits
+        last_error: Exception | None = None
+        for llm in llms:
+            try:
+                completion = llm.client.chat.completions.create(
+                    model=llm.model,
+                    messages=[{"role": "system", "content": SUMMARY_INSTRUCTIONS},
+                              {"role": "user", "content": transcript}],
+                    **({"extra_body": llm.extra_body} if llm.extra_body else {}),
+                )
+                text = (completion.choices[0].message.content or "").strip()
+                if text:
+                    return text
+            except Exception as exc:
+                last_error = exc
+        raise RuntimeError(f"no LLM could summarise: {last_error}")
+
+    return summarise
+
+
 def build_knowledge(settings: Settings, registry: SkillRegistry):
     """Open the local knowledge index; register its skills; return the context provider.
 
@@ -213,6 +249,7 @@ def build_knowledge(settings: Settings, registry: SkillRegistry):
     try:
         from echo.knowledge.context import ContextBuilder
         from echo.knowledge.embedder import FastEmbedEmbedder
+        from echo.knowledge.episodes import EpisodeMemory
         from echo.knowledge.ingest import ingest_folder
         from echo.knowledge.memory import FactMemory
         from echo.knowledge.retriever import Retriever
@@ -235,13 +272,19 @@ def build_knowledge(settings: Settings, registry: SkillRegistry):
                                cfg.chunk_words, cfg.overlap_words)
         return f"Knowledge folder re-indexed: {report.summary()}."
 
-    register_knowledge_skills(registry, retriever, refresh, FactMemory(store, embedder), folder)
+    episodes = None
+    if settings.memory.save_conversations:
+        episodes = EpisodeMemory(store, embedder, None, settings.memory.min_user_turns)
+    register_knowledge_skills(registry, retriever, refresh, FactMemory(store, embedder), folder,
+                              episodes)
     stats = store.stats()
     log.info("knowledge: %(files)d files, %(facts)d facts, %(chunks)d chunks", stats)
     if stats["files"] == 0:
         print(f"(Knowledge folder is empty: add documents to {folder} and run "
               "'python -m echo.knowledge ingest', or say 'refresh my files'.)")
-    return ContextBuilder(retriever, cfg.top_k, cfg.max_context_chars)
+    context = ContextBuilder(retriever, cfg.top_k, cfg.max_context_chars)
+    context.episodes = episodes  # picked up by build_assistant (summariser) and the main loop
+    return context
 
 
 def build_assistant(settings: Settings, text_mode: bool = False) -> Assistant:
@@ -259,6 +302,16 @@ def build_assistant(settings: Settings, text_mode: bool = False) -> Assistant:
     executor = ToolExecutor(registry, policy)
     brain = build_brain(settings, executor, registry, notices, context_provider)
 
+    episodes = getattr(context_provider, "episodes", None)
+    if episodes is not None:
+        episodes.summariser = make_summariser(brain)
+        try:
+            done = episodes.summarise_pending()  # sessions cut short last time
+            if done:
+                log.info("summarised %d earlier conversation(s)", done)
+        except Exception:
+            log.exception("could not summarise earlier conversations")
+
     assistant = Assistant(
         settings.assistant.name,
         ears,
@@ -266,6 +319,7 @@ def build_assistant(settings: Settings, text_mode: bool = False) -> Assistant:
         brain,
         Conversation(max_messages=settings.brain.max_history),
         notices=notices,
+        episodes=episodes,
     )
     assistant_ref.append(assistant)
     return assistant

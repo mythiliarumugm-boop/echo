@@ -91,3 +91,10 @@ def test_unknown_setting_is_rejected(tmp_path):
 
 def test_missing_file_gives_defaults(tmp_path):
     assert load_settings(tmp_path / "nope.toml").brain.provider == "rules"
+
+
+def test_clean_for_speech_drops_repeated_sentence_and_fixes_glue():
+    raw = ("We talked about percolation. I suggested union find.We talked about percolation. "
+           "Version 2.5 is out.")
+    assert clean_for_speech(raw) == (
+        "We talked about percolation. I suggested union find. Version 2.5 is out.")

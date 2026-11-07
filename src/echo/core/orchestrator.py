@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 import logging
+import re
 
 from echo.brain.base import Brain
 from echo.channels.base import InputChannel, OutputChannel
@@ -30,14 +31,30 @@ def greeting(now: datetime.datetime | None = None) -> str:
 _SPEECH_CLEANUP = str.maketrans({
     " ": " ", " ": " ", " ": " ",  # exotic spaces
     "‘": "'", "’": "'", "“": '"', "”": '"',  # curly quotes
-    "–": "-", "—": " - ",  # dashes
+    "‐": "-", "‑": "-", "‒": "-", "–": "-", "—": " - ",  # dashes
     "*": "", "#": "", "`": "",  # markdown the model shouldn't have sent
 })
 
 
+_GLUED_SENTENCE = re.compile(r"(?<=[a-z0-9][.!?])(?=[A-Z])")
+_SENTENCE = re.compile(r"(?<=[.!?])\s+")
+
+
 def clean_for_speech(text: str) -> str:
-    """Normalise LLM output into plain text that consoles and TTS voices handle well."""
-    return " ".join(text.translate(_SPEECH_CLEANUP).split())
+    """Normalise LLM output into plain text that consoles and TTS voices handle well.
+
+    Also drops a sentence the model accidentally repeated, so it isn't spoken twice.
+    """
+    text = " ".join(text.translate(_SPEECH_CLEANUP).split())
+    text = _GLUED_SENTENCE.sub(" ", text)  # "components.We" -> "components. We"
+    kept, seen = [], set()
+    for sentence in _SENTENCE.split(text):
+        key = re.sub(r"\W+", " ", sentence.lower()).strip()
+        if key and key in seen:
+            continue
+        seen.add(key)
+        kept.append(sentence)
+    return " ".join(kept)
 
 
 def is_exit_command(text: str) -> bool:
@@ -62,6 +79,7 @@ class Assistant:
         brain: Brain,
         conversation: Conversation,
         notices: ServiceNotices | None = None,
+        episodes=None,
     ) -> None:
         self.name = name
         self.ears = ears
@@ -69,6 +87,7 @@ class Assistant:
         self.brain = brain
         self.conversation = conversation
         self.notices = notices
+        self.episodes = episodes  # past-conversation memory (optional)
 
     def ask_yes_no(self, question: str) -> bool:
         """Used by the safety policy to confirm risky actions."""
@@ -76,6 +95,20 @@ class Assistant:
         return is_affirmative(self.ears.hear())
 
     def run(self) -> None:
+        try:
+            self._loop()
+        finally:
+            self._close_session()
+
+    def _close_session(self) -> None:
+        if self.episodes is None:
+            return
+        try:
+            self.episodes.end()
+        except Exception:  # saving memory must never crash shutdown
+            log.exception("could not save the conversation summary")
+
+    def _loop(self) -> None:
         self.mouth.say(f"{greeting()}. {self.name} is online. How can I help you?")
         while True:
             try:
@@ -110,6 +143,12 @@ class Assistant:
             reply = "Something went wrong while I was thinking."
         reply = clean_for_speech(reply) or "I'm not sure what to say."
         self.conversation.add_assistant(reply)
+        if self.episodes is not None:
+            try:
+                self.episodes.add_turn("user", text)
+                self.episodes.add_turn("assistant", reply)
+            except Exception:
+                log.exception("could not record the conversation turn")
         self.speak_notices()
         self.mouth.say(reply)
         return True

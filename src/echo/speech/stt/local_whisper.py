@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +24,7 @@ class LocalWhisperSpeechToText:
         self,
         model_path: str | Path,
         language: str = "en",
-        prompt: str | None = None,
+        prompt: str | Callable[[], str | None] | None = None,
         threads: int = 8,
         model: Any | None = None,
     ) -> None:
@@ -39,6 +40,10 @@ class LocalWhisperSpeechToText:
         self.language = language.split("-")[0]
         self.prompt = prompt
 
+    def current_prompt(self) -> str | None:
+        """The prompt may be fixed text or a provider rebuilt every turn (names from facts)."""
+        return self.prompt() if callable(self.prompt) else self.prompt
+
     def transcribe(self, clip: AudioClip) -> str:
         try:
             segments, _info = self.model.transcribe(
@@ -47,7 +52,7 @@ class LocalWhisperSpeechToText:
                 beam_size=1,
                 temperature=0.0,
                 vad_filter=False,  # Echo's recorder already trims silence
-                initial_prompt=self.prompt,
+                initial_prompt=self.current_prompt(),
                 condition_on_previous_text=False,
             )
             segments = list(segments)

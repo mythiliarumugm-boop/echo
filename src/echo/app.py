@@ -30,7 +30,10 @@ log = logging.getLogger(__name__)
 
 
 def build_channels(
-    settings: Settings, text_mode: bool, notices: ServiceNotices | None = None
+    settings: Settings,
+    text_mode: bool,
+    notices: ServiceNotices | None = None,
+    vocabulary=None,
 ) -> tuple[InputChannel, OutputChannel]:
     name = settings.assistant.name
     if text_mode:
@@ -40,7 +43,7 @@ def build_channels(
 
     from echo.channels.voice import VoiceInput, VoiceOutput
 
-    stt = build_stt(settings, notices)
+    stt = build_stt(settings, notices, vocabulary)
     recorder = build_recorder(settings)
 
     if settings.tts.provider == "pyttsx3":
@@ -75,13 +78,14 @@ def build_recorder(settings: Settings):
 
 
 def build_stt_engine(
-    name: str, settings: Settings, notices: ServiceNotices | None = None
+    name: str, settings: Settings, notices: ServiceNotices | None = None, vocabulary=None
 ) -> SpeechToText | None:
     """Build one STT engine by name, or None if it can't run here (no key / no model)."""
     cfg = settings.stt
     from echo.speech.stt.guard import vocabulary_prompt
 
-    prompt = vocabulary_prompt(cfg.vocabulary)
+    # A VocabularyProvider (names from saved facts) is re-read every turn; else fixed words.
+    prompt = vocabulary.prompt if vocabulary is not None else vocabulary_prompt(cfg.vocabulary)
 
     if name == "groq":
         key = os.environ.get(cfg.groq_api_key_env, "").strip()
@@ -111,11 +115,14 @@ def build_stt_engine(
     raise ConfigError(f"Unknown speech-to-text provider: {name}")
 
 
-def build_stt(settings: Settings, notices: ServiceNotices | None = None) -> SpeechToText:
+def build_stt(
+    settings: Settings, notices: ServiceNotices | None = None, vocabulary=None
+) -> SpeechToText:
     from echo.speech.stt.fallback import FallbackSpeechToText
 
     engines = [
-        (n, e) for n in settings.stt.providers if (e := build_stt_engine(n, settings, notices))
+        (n, e) for n in settings.stt.providers
+        if (e := build_stt_engine(n, settings, notices, vocabulary))
     ]
     if not engines:
         raise ConfigError("No speech-to-text engine is available. Check [stt].providers.")
@@ -201,6 +208,15 @@ def build_brain(
     return brain
 
 
+def build_vocabulary(settings: Settings, context_provider):
+    """[stt].vocabulary plus proper nouns from saved facts, rebuilt on every turn."""
+    from echo.knowledge.vocabulary import VocabularyProvider
+
+    facts = getattr(context_provider, "facts", None)
+    texts = (lambda: [f.text for f in facts.all()]) if facts is not None else None
+    return VocabularyProvider(settings.stt.vocabulary, texts)
+
+
 def make_summariser(brain: Brain):
     """Summarise a transcript with the same LLMs as the brain (primary, then backup)."""
     from echo.brain.openai_brain import OpenAIBrain
@@ -275,7 +291,8 @@ def build_knowledge(settings: Settings, registry: SkillRegistry):
     episodes = None
     if settings.memory.save_conversations:
         episodes = EpisodeMemory(store, embedder, None, settings.memory.min_user_turns)
-    register_knowledge_skills(registry, retriever, refresh, FactMemory(store, embedder), folder,
+    facts = FactMemory(store, embedder)
+    register_knowledge_skills(registry, retriever, refresh, facts, folder,
                               episodes)
     stats = store.stats()
     log.info("knowledge: %(files)d files, %(facts)d facts, %(chunks)d chunks", stats)
@@ -284,14 +301,16 @@ def build_knowledge(settings: Settings, registry: SkillRegistry):
               "'python -m echo.knowledge ingest', or say 'refresh my files'.)")
     context = ContextBuilder(retriever, cfg.top_k, cfg.max_context_chars)
     context.episodes = episodes  # picked up by build_assistant (summariser) and the main loop
+    context.facts = facts        # names in facts become speech-recognition hints
     return context
 
 
 def build_assistant(settings: Settings, text_mode: bool = False) -> Assistant:
     notices = ServiceNotices(settings.notices.spoken, settings.notices.usage_warning)
-    ears, mouth = build_channels(settings, text_mode, notices)
     registry = register_builtin_skills(SkillRegistry())
     context_provider = build_knowledge(settings, registry)
+    ears, mouth = build_channels(settings, text_mode, notices,
+                                 build_vocabulary(settings, context_provider))
 
     assistant_ref: list[Assistant] = []
 

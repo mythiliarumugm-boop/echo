@@ -111,6 +111,14 @@ def test_fallback_models_sent_only_when_configured(executor, registry):
     assert client.requests[1]["extra_body"] == {"models": ["m1", "m2", "m3"]}
 
 
+def test_extra_body_merges_with_model_routing(executor, registry):
+    client = FakeClient([_completion("a")])
+    brain = OpenAIBrain(executor, registry, "m1", "sys", client=client,
+                        fallback_models=("m2",), extra_body={"reasoning_effort": "low"})
+    ask(brain, "hi")
+    assert client.requests[0]["extra_body"] == {"reasoning_effort": "low", "models": ["m1", "m2"]}
+
+
 def test_openai_brain_stops_after_max_rounds(executor, registry):
     loop = [_completion(tool_calls=[_tool_call(f"c{i}", "get_time", {})]) for i in range(5)]
     brain, _ = make_brain(executor, registry, loop)

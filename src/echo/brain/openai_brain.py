@@ -34,6 +34,9 @@ class OpenAIBrain:
         api_key: str | None = None,
         base_url: str | None = None,
         fallback_models: tuple[str, ...] = (),
+        extra_body: dict[str, Any] | None = None,
+        timeout: float = 10.0,
+        name: str = "llm",
     ) -> None:
         if client is None:
             try:
@@ -42,7 +45,13 @@ class OpenAIBrain:
                 raise BrainError(
                     "The openai package is not installed. Run: pip install -e .[openai]"
                 ) from exc
-            client = OpenAI(api_key=api_key, base_url=base_url or None)
+            # No automatic retries: a slow or rate-limited brain should hand over to the
+            # backup at once instead of leaving the user in silence.
+            client = OpenAI(
+                api_key=api_key, base_url=base_url or None, timeout=timeout, max_retries=0
+            )
+        self.name = name
+        self.extra_body = dict(extra_body or {})
         self.client = client
         self.executor = executor
         self.registry = registry
@@ -71,9 +80,12 @@ class OpenAIBrain:
 
         tools = self.tool_definitions()
         extra: dict[str, Any] = {"tools": tools} if tools else {}
+        body = dict(self.extra_body)
         if self.fallback_models:
             # OpenRouter model routing: try these in order if the primary is down/rate-limited.
-            extra["extra_body"] = {"models": [self.model, *self.fallback_models]}
+            body["models"] = [self.model, *self.fallback_models]
+        if body:
+            extra["extra_body"] = body
 
         for _ in range(self.max_tool_rounds):
             try:
@@ -81,7 +93,8 @@ class OpenAIBrain:
                     model=self.model, messages=messages, **extra
                 )
             except Exception as exc:
-                log.exception("LLM request failed")
+                log.warning("LLM %s failed: %s: %s", self.name, type(exc).__name__, exc)
+                log.debug("LLM failure details", exc_info=True)
                 raise BrainError("I'm having trouble reaching my language model.") from exc
 
             message = completion.choices[0].message

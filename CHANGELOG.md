@@ -4,9 +4,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 ### Fixed
-- Questions like "tell me about…" opened a Google tab instead of being answered. The system prompt now says to answer from the model's own knowledge, and the skill is renamed `web_search` → `open_google_search`, with a description saying it returns no information. Live check: 18/18 correct tool choices (previously 2/5 knowledge questions answered).
-- The first word of Echo's replies was cut off on HDMI/Bluetooth outputs. A silent keep-alive stream (`[tts].keep_audio_awake`) holds the output device awake.
-### Added
+- Questions like "tell me about…" opened a Google tab instead of being answered. The system prompt now says to answer from the model's own knowledge, and the skill is renamed `web_search` → `open_google_search`, with a description saying it returns no information. Live check: 18/18 correct tool choices (previously 2/5 knowledge questions answered).### Added
 - The brain works with any OpenAI-compatible API through `[brain].base_url` and `api_key_env`. OpenRouter (free models) is the default, and Groq, Gemini and OpenAI presets are included.
 - `[brain].fallback_models`: OpenRouter tries backup models when the primary is rate-limited.
 

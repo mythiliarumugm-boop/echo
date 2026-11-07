@@ -37,7 +37,6 @@ class STTConfig:
 class TTSConfig:
     provider: str = "pyttsx3"
     rate: int = 175
-    keep_audio_awake: bool = True  # stops HDMI/Bluetooth outputs clipping the first word
 
 
 @dataclass(frozen=True)

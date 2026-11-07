@@ -22,10 +22,9 @@ class VoiceInput:
 
 
 class VoiceOutput:
-    def __init__(self, tts: TextToSpeech, assistant_name: str = "Echo", keepalive=None) -> None:
+    def __init__(self, tts: TextToSpeech, assistant_name: str = "Echo") -> None:
         self.tts = tts
         self.name = assistant_name
-        self.keepalive = keepalive  # held here so the silent stream lives as long as the voice
 
     def say(self, text: str) -> None:
         print(f"{self.name}: {text}")

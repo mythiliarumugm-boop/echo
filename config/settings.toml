@@ -18,7 +18,6 @@ language = "en-US"
 [tts]
 provider = "pyttsx3"    # text-to-speech: "pyttsx3" (offline, Windows SAPI voices)
 rate = 175
-keep_audio_awake = true # hold a silent stream open so HDMI/Bluetooth outputs don't clip the first word
 
 [brain]
 # "openai" = any OpenAI-compatible cloud API (pick one block below), "rules" = offline keywords

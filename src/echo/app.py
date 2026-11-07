@@ -123,6 +123,28 @@ def build_stt(settings: Settings, notices: ServiceNotices | None = None) -> Spee
     return FallbackSpeechToText(engines, notices)
 
 
+def offline_recall(context_provider):
+    """For the offline brain: answer straight from the best local passage, if one is relevant."""
+    retriever = getattr(context_provider, "retriever", None)
+    if retriever is None:
+        return None
+    from echo.knowledge.memory import second_person
+    from echo.knowledge.retriever import source_label
+
+    def recall(question: str) -> str | None:
+        hits = retriever.search(question, k=1)
+        if not hits:
+            return None
+        hit = hits[0]
+        text = " ".join(hit.text.split())
+        text = text if len(text) <= 300 else text[:297].rsplit(" ", 1)[0] + "..."
+        if hit.kind == "fact":
+            return "You told me: " + second_person(text)
+        return f"From {source_label(hit)}: {text}"
+
+    return recall
+
+
 def build_brain(
     settings: Settings,
     executor: ToolExecutor,
@@ -131,7 +153,9 @@ def build_brain(
     context_provider=None,
 ) -> Brain:
     cfg = settings.brain
-    rules = RuleBasedBrain(executor, settings.assistant.name)
+    rules = RuleBasedBrain(
+        executor, settings.assistant.name, recall=offline_recall(context_provider)
+    )
 
     if cfg.provider == "rules":
         return rules
@@ -190,6 +214,7 @@ def build_knowledge(settings: Settings, registry: SkillRegistry):
         from echo.knowledge.context import ContextBuilder
         from echo.knowledge.embedder import FastEmbedEmbedder
         from echo.knowledge.ingest import ingest_folder
+        from echo.knowledge.memory import FactMemory
         from echo.knowledge.retriever import Retriever
         from echo.knowledge.store import KnowledgeStore
         from echo.skills.knowledge_skills import register_knowledge_skills
@@ -210,9 +235,12 @@ def build_knowledge(settings: Settings, registry: SkillRegistry):
                                cfg.chunk_words, cfg.overlap_words)
         return f"Knowledge folder re-indexed: {report.summary()}."
 
-    register_knowledge_skills(registry, retriever, refresh)
+    register_knowledge_skills(registry, retriever, refresh, FactMemory(store, embedder), folder)
     stats = store.stats()
     log.info("knowledge: %(files)d files, %(facts)d facts, %(chunks)d chunks", stats)
+    if stats["files"] == 0:
+        print(f"(Knowledge folder is empty: add documents to {folder} and run "
+              "'python -m echo.knowledge ingest', or say 'refresh my files'.)")
     return ContextBuilder(retriever, cfg.top_k, cfg.max_context_chars)
 
 

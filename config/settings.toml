@@ -113,3 +113,10 @@ exclude = ["~$*", "*.tmp", ".*"]   # Office lock files, temp files, hidden files
 max_file_mb = 25
 min_score = 0.62   # relevance bar (measured: relevant questions >= 0.66, unrelated <= 0.57)
 top_k = 4          # passages given to the language model per question
+
+[memory]
+# Past-conversation memory: each session is saved locally and summarised when you
+# say goodbye, so "what did we talk about yesterday?" works. Summaries are written
+# by the language model and never include passwords or card numbers.
+save_conversations = true
+min_user_turns = 2      # sessions with fewer questions are not kept

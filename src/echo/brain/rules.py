@@ -78,6 +78,14 @@ class RuleBasedBrain:
             return run("tell_joke")
         if "your name" in text or "who are you" in text:
             return f"I am {self.name}, your Enhanced Computer Helping Operator."
+        talked = "talk about" in text or "talked about" in text or "we discuss" in text
+        if talked and "recall_conversations" in self.executor.registry:
+            when = next((w for w in ("yesterday", "today") if w in words), "recent")
+            recalled = run("recall_conversations", {"when": when})
+            if recalled.startswith("No saved"):
+                return recalled
+            items = [line.split(": ", 1)[-1] for line in recalled.splitlines()[1:3]]
+            return "Here's what we talked about: " + " ".join(items)
         about_me = "know about me" in text or "remember about me" in text
         if about_me and "list_facts" in self.executor.registry:
             listed = run("list_facts")

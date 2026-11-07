@@ -10,6 +10,7 @@ the result is fed back until the model produces a final spoken answer.
 
 from __future__ import annotations
 
+import datetime
 import json
 import logging
 from collections.abc import Callable
@@ -94,7 +95,10 @@ class OpenAIBrain:
         ]
 
     def respond(self, conversation: Conversation) -> str:
-        messages: list[dict[str, Any]] = [{"role": "system", "content": self.system_prompt}]
+        now = datetime.datetime.now()
+        stamp = now.strftime("%A %d %B %Y, %I:%M %p")
+        system = f"{self.system_prompt}\n\nCurrent date and time: {stamp}."
+        messages: list[dict[str, Any]] = [{"role": "system", "content": system}]
         context = self.context_provider(conversation) if self.context_provider else None
         if context:
             messages.append({"role": "system", "content": context})

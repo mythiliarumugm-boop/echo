@@ -127,7 +127,7 @@ def test_brain_sends_context_as_second_system_message(executor, registry):
     conv.add_user("notice period?")
     assert brain.respond(conv) == "Two months."
     msgs = client.requests[0]["messages"]
-    assert msgs[0] == {"role": "system", "content": "persona"}
+    assert msgs[0]["role"] == "system" and msgs[0]["content"].startswith("persona")
     assert msgs[1] == {"role": "system", "content": "REFERENCE BLOCK"}
     assert msgs[2] == {"role": "user", "content": "notice period?"}
 

@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import logging
 import os
+from pathlib import Path
 
 from echo.brain.base import Brain
 from echo.brain.fallback import FallbackBrain
 from echo.brain.rules import RuleBasedBrain
 from echo.channels.base import InputChannel, OutputChannel
-from echo.config import Settings
+from echo.config import PROJECT_ROOT, Settings
 from echo.core.conversation import Conversation
 from echo.core.executor import ToolExecutor
 from echo.core.orchestrator import Assistant
@@ -22,6 +23,7 @@ from echo.core.safety import PermissionPolicy
 from echo.errors import ConfigError
 from echo.skills.base import SkillRegistry
 from echo.skills.builtin import register_builtin_skills
+from echo.speech.stt.base import SpeechToText
 
 log = logging.getLogger(__name__)
 
@@ -36,12 +38,7 @@ def build_channels(settings: Settings, text_mode: bool) -> tuple[InputChannel, O
     from echo.channels.voice import VoiceInput, VoiceOutput
     from echo.speech.recorder import MicrophoneRecorder
 
-    if settings.stt.provider == "google":
-        from echo.speech.stt.google import GoogleSpeechToText
-
-        stt = GoogleSpeechToText(settings.stt.language)
-    else:
-        raise ConfigError(f"Unknown speech-to-text provider: {settings.stt.provider}")
+    stt = build_stt(settings)
 
     if settings.tts.provider == "pyttsx3":
         from echo.speech.tts.pyttsx3_tts import Pyttsx3TextToSpeech
@@ -51,6 +48,51 @@ def build_channels(settings: Settings, text_mode: bool) -> tuple[InputChannel, O
         raise ConfigError(f"Unknown text-to-speech provider: {settings.tts.provider}")
 
     return VoiceInput(MicrophoneRecorder(settings.audio), stt), VoiceOutput(tts, name)
+
+
+def build_stt_engine(name: str, settings: Settings) -> SpeechToText | None:
+    """Build one STT engine by name, or None if it can't run here (no key / no model)."""
+    cfg = settings.stt
+    from echo.speech.stt.guard import vocabulary_prompt
+
+    prompt = vocabulary_prompt(cfg.vocabulary)
+
+    if name == "groq":
+        key = os.environ.get(cfg.groq_api_key_env, "").strip()
+        if not key:
+            log.warning("STT 'groq' skipped: %s is not set", cfg.groq_api_key_env)
+            return None
+        from echo.speech.stt.whisper_api import WhisperAPISpeechToText
+
+        return WhisperAPISpeechToText(key, cfg.groq_base_url, cfg.groq_model, cfg.language,
+                                      prompt, cfg.groq_timeout)
+    if name == "local":
+        path = Path(cfg.local_model_path)
+        path = path if path.is_absolute() else PROJECT_ROOT / path
+        if not (path / "model.bin").exists():
+            log.warning("STT 'local' skipped: no Whisper model at %s", path)
+            return None
+        try:
+            from echo.speech.stt.local_whisper import LocalWhisperSpeechToText
+        except ImportError:
+            log.warning("STT 'local' skipped: run pip install -e .[speech]")
+            return None
+        return LocalWhisperSpeechToText(path, cfg.language, prompt, cfg.local_threads)
+    if name == "google":
+        from echo.speech.stt.google import GoogleSpeechToText
+
+        return GoogleSpeechToText(cfg.language)
+    raise ConfigError(f"Unknown speech-to-text provider: {name}")
+
+
+def build_stt(settings: Settings) -> SpeechToText:
+    from echo.speech.stt.fallback import FallbackSpeechToText
+
+    engines = [(n, e) for n in settings.stt.providers if (e := build_stt_engine(n, settings))]
+    if not engines:
+        raise ConfigError("No speech-to-text engine is available. Check [stt].providers.")
+    log.info("speech-to-text order: %s", " -> ".join(n for n, _ in engines))
+    return engines[0][1] if len(engines) == 1 else FallbackSpeechToText(engines)
 
 
 def build_brain(settings: Settings, executor: ToolExecutor, registry: SkillRegistry) -> Brain:

@@ -202,9 +202,18 @@ def record(redo: list[int] | None) -> None:
 
 def available_providers() -> dict:
     """Every STT provider that can run right now (missing keys or models are skipped)."""
-    from echo.speech.stt.google import GoogleSpeechToText
+    from echo.app import build_stt_engine
+    from echo.config import load_settings
 
-    return {"google": GoogleSpeechToText()}
+    settings = load_settings()
+    found = {}
+    for name in ("groq", "local", "google"):
+        engine = build_stt_engine(name, settings)
+        if engine is None:
+            print(f"(skipping {name}: not available - see the warning above)")
+        else:
+            found[name] = engine
+    return found
 
 
 def score(only: list[str] | None) -> None:

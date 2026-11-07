@@ -1,0 +1,64 @@
+"""Whisper through an OpenAI-compatible `audio.transcriptions` API (Groq by default)."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from echo.errors import SpeechServiceError
+from echo.speech.audio import AudioClip
+from echo.speech.stt.audio_utils import clip_to_wav_bytes
+from echo.speech.stt.guard import is_phantom
+
+log = logging.getLogger(__name__)
+
+
+def _segment_value(segment: Any, key: str, default: float = 0.0) -> float:
+    if isinstance(segment, dict):
+        return float(segment.get(key, default))
+    return float(getattr(segment, key, default))
+
+
+class WhisperAPISpeechToText:
+    name = "groq"
+
+    def __init__(
+        self,
+        api_key: str,
+        base_url: str = "https://api.groq.com/openai/v1",
+        model: str = "whisper-large-v3-turbo",
+        language: str = "en",
+        prompt: str | None = None,
+        timeout: float = 8.0,
+        client: Any | None = None,
+    ) -> None:
+        if client is None:
+            from openai import OpenAI
+
+            # No retries: on any failure we want the fallback engine immediately.
+            client = OpenAI(api_key=api_key, base_url=base_url, timeout=timeout, max_retries=0)
+        self.client = client
+        self.model = model
+        self.language = language.split("-")[0]
+        self.prompt = prompt
+
+    def transcribe(self, clip: AudioClip) -> str:
+        kwargs: dict[str, Any] = {
+            "model": self.model,
+            "file": ("speech.wav", clip_to_wav_bytes(clip)),
+            "language": self.language,
+            "response_format": "verbose_json",
+            "temperature": 0.0,
+        }
+        if self.prompt:
+            kwargs["prompt"] = self.prompt
+        try:
+            result = self.client.audio.transcriptions.create(**kwargs)
+        except Exception as exc:
+            log.warning("Whisper API failed: %s", exc)
+            raise SpeechServiceError("The cloud speech service is unavailable.") from exc
+
+        text = (getattr(result, "text", "") or "").strip()
+        segments = getattr(result, "segments", None) or []
+        probs = [_segment_value(s, "no_speech_prob") for s in segments]
+        return "" if is_phantom(text, probs) else text

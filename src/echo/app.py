@@ -122,26 +122,44 @@ def build_brain(settings: Settings, executor: ToolExecutor, registry: SkillRegis
 
     if cfg.provider == "rules":
         return rules
-    if cfg.provider == "openai":
-        api_key = os.environ.get(cfg.api_key_env, "").strip()
+    if cfg.provider != "openai":
+        raise ConfigError(f"Unknown brain provider: {cfg.provider}")
+
+    from echo.brain.openai_brain import OpenAIBrain
+
+    # Primary LLM, then [brain.backup], then (optionally) the offline rules.
+    chain: list[Brain] = []
+    for label, llm_cfg in (("primary", cfg), ("backup", cfg.backup)):
+        if llm_cfg is None:
+            continue
+        api_key = os.environ.get(llm_cfg.api_key_env, "").strip()
         if not api_key:
-            log.warning("%s is not set; using the offline rule-based brain.", cfg.api_key_env)
-            print(f"(No {cfg.api_key_env} found in .env - running in offline keyword mode.)")
-            return rules
-        from echo.brain.openai_brain import OpenAIBrain
-
-        llm = OpenAIBrain(
-            executor,
-            registry,
-            cfg.model,
-            cfg.system_prompt,
-            api_key=api_key,
-            base_url=cfg.base_url or None,
-            fallback_models=cfg.fallback_models,
+            log.warning("%s brain skipped: %s is not set", label, llm_cfg.api_key_env)
+            continue
+        chain.append(
+            OpenAIBrain(
+                executor,
+                registry,
+                llm_cfg.model,
+                cfg.system_prompt,  # one persona, whichever LLM answers
+                api_key=api_key,
+                base_url=llm_cfg.base_url or None,
+                fallback_models=llm_cfg.fallback_models,
+                extra_body=llm_cfg.extra_body,
+                timeout=llm_cfg.timeout,
+                name=f"{label}:{llm_cfg.model}",
+            )
         )
-        return FallbackBrain(llm, rules) if cfg.fallback_to_rules else llm
 
-    raise ConfigError(f"Unknown brain provider: {cfg.provider}")
+    if not chain:
+        print("(No LLM API key found in .env - running in offline keyword mode.)")
+        return rules
+    if cfg.fallback_to_rules:
+        chain.append(rules)
+    brain = chain[-1]
+    for earlier in reversed(chain[:-1]):
+        brain = FallbackBrain(earlier, brain)
+    return brain
 
 
 def build_assistant(settings: Settings, text_mode: bool = False) -> Assistant:

@@ -91,6 +91,9 @@ class KnowledgeConfig:
     max_file_mb: float = 25.0
     chunk_words: int = 300
     overlap_words: int = 45
+    min_score: float = 0.62        # relevance bar for adding a passage to the LLM context
+    top_k: int = 4                 # passages added per question
+    max_context_chars: int = 2400  # ~600 tokens; keeps requests inside free-tier limits
 
 
 @dataclass(frozen=True)

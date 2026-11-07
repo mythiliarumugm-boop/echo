@@ -29,8 +29,16 @@ class AudioConfig:
 
 @dataclass(frozen=True)
 class STTConfig:
-    provider: str = "google"
+    # Tried in order; unavailable ones (no key / no model on disk) are skipped at startup.
+    providers: tuple[str, ...] = ("groq", "local", "google")
     language: str = "en-US"
+    vocabulary: tuple[str, ...] = ("Echo",)  # words Whisper should expect (names, places)
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    groq_model: str = "whisper-large-v3-turbo"
+    groq_api_key_env: str = "GROQ_API_KEY"
+    groq_timeout: float = 8.0
+    local_model_path: str = "data/models/whisper/models--Systran--faster-whisper-small.en"
+    local_threads: int = 8
 
 
 @dataclass(frozen=True)
@@ -74,8 +82,9 @@ def _build(cls: type, section: str, data: dict[str, Any]) -> Any:
         raise ConfigError(f"Unknown setting(s) in [{section}]: {', '.join(sorted(unknown))}")
     if "system_prompt" in values:
         values = {**values, "system_prompt": values["system_prompt"].strip()}
-    if "fallback_models" in values:
-        values = {**values, "fallback_models": tuple(values["fallback_models"])}
+    for key in ("fallback_models", "providers", "vocabulary"):
+        if key in values:
+            values = {**values, key: tuple(values[key])}
     return cls(**values)
 
 

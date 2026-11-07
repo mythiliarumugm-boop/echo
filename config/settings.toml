@@ -12,8 +12,15 @@ max_length = 15.0       # longest single utterance, in seconds
 silence_after = 1.0     # stop recording after this much quiet
 
 [stt]
-provider = "google"     # speech-to-text: "google" (free web API)
+# Speech-to-text engines, tried in order (a failing or missing one falls through):
+#   "groq"   - Whisper large-v3-turbo on Groq (free tier, needs GROQ_API_KEY)
+#   "local"  - faster-whisper on this PC (offline, private; needs the model folder below)
+#   "google" - free Google Web Speech (old default, last resort)
+providers = ["groq", "local", "google"]
 language = "en-US"
+# Words Whisper should expect - the assistant's name plus people/places you mention.
+vocabulary = ["Echo"]
+local_model_path = "data/models/whisper/models--Systran--faster-whisper-small.en"
 
 [tts]
 provider = "pyttsx3"    # text-to-speech: "pyttsx3" (offline, Windows SAPI voices)

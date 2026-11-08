@@ -24,6 +24,7 @@ from echo.speech.audio import AudioClip
 
 EVAL_DIR = PROJECT_ROOT / "data" / "eval"
 SAMPLE_RATE = 16000
+GROQ_PACING_SECONDS = 3.2  # Groq free tier: 20 speech requests per minute
 
 # Mix of what Echo actually hears: commands, names, numbers, dates, long and short,
 # plus a few to say quietly or quickly (marked in brackets, not part of the reference).
@@ -104,14 +105,22 @@ def normalize(text: str) -> str:
         return number_to_words(int(m[1])) + minutes
 
     text = text.lower().replace("’", "'")
-    text = re.sub(r"\b(\d{1,2}):(\d{2})\b", clock, text)
+    text = re.sub(r"\b(\d{1,2})[:.](\d{2})\b", clock, text)            # 5:30 and 5.30
+    text = re.sub(r"\b(\d+)\s*([ap])\.?m\.?\b", r"\1 \2m", text)          # 10am -> 10 am
     text = re.sub(r"\b(\d+)(st|nd|rd|th)\b", lambda m: ordinal_words(int(m[1])), text)
     text = re.sub(r"\b\d+\b", lambda m: number_to_words(int(m[0])), text)
     text = re.sub(r"\ba\.?m\.?\b", "am", text)
     text = re.sub(r"\bp\.?m\.?\b", "pm", text)
     text = text.replace("-", " ")
     text = re.sub(r"[^\w\s']", " ", text)
-    return " ".join(text.split())
+    words = [SPELLING.get(w, w) for w in text.split()]
+    return re.sub(r"\bwi fi\b", "wifi", " ".join(words))
+
+
+# British vs American spellings are not recognition errors.
+SPELLING = {"kilometres": "kilometers", "kilometre": "kilometer", "summarise": "summarize",
+            "summarised": "summarized", "colour": "color", "favourite": "favorite",
+            "centre": "center", "metres": "meters", "organise": "organize"}
 
 
 def word_errors(reference: str, hypothesis: str) -> tuple[int, int]:
@@ -227,7 +236,12 @@ def score(only: list[str] | None) -> None:
 
     for name, stt in providers.items():
         s = ProviderScore(name, latencies=[])
-        for path in clips:
+        print(f"Scoring {name} on {len(clips)} clips"
+              + (" (paced to stay under Groq's 20 requests/minute, ~2 min)" if name == "groq"
+                 else "") + " ...", flush=True)
+        for n, path in enumerate(clips):
+            if name == "groq" and n:
+                time.sleep(GROQ_PACING_SECONDS)
             idx = int(path.stem)
             reference = PHRASES[idx - 1][0]
             t = time.perf_counter()

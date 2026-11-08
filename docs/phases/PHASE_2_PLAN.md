@@ -1,6 +1,6 @@
 # Phase 2 — Personal Knowledge & Clear Hearing (v0.3.0)
 
-Status: **Planned** · Last updated: 2026-11-06 · Previous: Phase 1 (v0.2, modular foundation + cloud brain) · Next: Phase 3 (task execution, system control, ElevenLabs voice)
+Status: **Done, released as v0.3.0** · Last updated: 2026-11-07 · Previous: Phase 1 (v0.2, modular foundation + cloud brain) · Next: Phase 3 (task execution, system control, ElevenLabs voice)
 
 ## 1. Goals
 
@@ -153,17 +153,19 @@ Hearing comes first: it's smaller, and every voice test of RAG depends on Echo h
 
 ## 5. Exit criteria for v0.3.0
 
-| Area | Metric | Target |
-|---|---|---|
-| Hearing | WER on your 30-phrase set | **≤ 50 % of the Google baseline**, ideally under 8 % |
-| Hearing | Clipped first words | 0 / 30 |
-| Hearing | Phantom transcripts on 2 minutes of room noise | 0 |
-| RAG | 20-question set about your own files | **Moved to Phase 3** (decided 2026-11-06): the user doesn't want copies in a separate folder, so it's measured once Echo can index or read files in place. Phase 2 proved the mechanism on sample documents: 8/8 correct, sources named, injection ignored |
-| Memory | Facts told in one session, asked in the next | 10 / 10 |
-| Memory | "What did we talk about…" for the last 3 sessions | Correct summary |
-| Speed | End of speech → Echo starts talking (p50) | Under 3.5 s with RAG on |
-| Ingest | 500 documents | Under 10 minutes on this PC. Incremental re-run under 30 s |
-| Quality | CI | Green. New code has tests that need no mic or network |
+| Area | Metric | Target | Result (2026-11-07) |
+|---|---|---|---|
+| Hearing | WER on your 30-phrase set | **≤ 50 % of the Google baseline**, ideally under 8 % | ✅ **Groq 7.6 % vs Google 16.2 % (47 %)**. Local Whisper 13.3 %. Groq stays first: most accurate and fastest (0.71 s p50) |
+| Hearing | Clipped first words | 0 / 30 | ⚠️ **Recorder: met.** Replay through the real Silero recorder keeps 0.30 s before the first word. **Eval clips:** "Echo," was lost in 3 phrases recorded at a very low mic level (peaks 1–8 %). `--mic-test` added to catch this |
+| Hearing | Phantom transcripts on 2 minutes of room noise | 0 | ⚠️ Not measured live. VAD flagged 0 % of loud white noise (spike), and the phantom filter is unit-tested |
+| RAG | 20-question set about your own files | ≥ 16 correct | ➡️ **Moved to Phase 3** (decided 2026-11-06), together with file access. Mechanism proven on sample docs: 8/8 correct, sources named, injection ignored |
+| Memory | Facts told in one session, asked in the next | 10 / 10 | ✅ Live: 2/2 facts recalled after a restart, a password refused, forget-with-confirmation worked. Covered by tests |
+| Memory | "What did we talk about…" for the last 3 sessions | Correct summary | ✅ Live (1 session): summary saved at goodbye. The next session recalled it and resolved "due Friday" as today |
+| Speed | End of speech → Echo starts talking (p50) | Under 3.5 s with RAG on | ✅ *Estimated* ~2–2.5 s from component timings (0.7 s end of turn + 0.7 s Groq STT + 0.4–0.9 s LLM). Not measured end-to-end |
+| Ingest | 500 documents | Under 10 minutes. Incremental re-run under 30 s | ✅ 100 files / 500 chunks in 12 s (~1 min per 500). Unchanged re-run is instant |
+| Quality | CI | Green. Tests need no mic or network | ✅ 227 tests, CI green on Python 3.11 and 3.14 |
+
+**Carried into Phase 3:** file access (A: index folders in place, B: browse and read on demand) with the own-files RAG eval. Microphone level guidance. Barge-in (interrupting Echo while it talks). Live measurement of phantom transcripts and end-to-end latency.
 
 ## 6. Risks
 

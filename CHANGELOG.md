@@ -3,6 +3,9 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Added
+- `python -m echo --mic-test`: record 4 s and report your voice level (silent / too quiet / quiet / good / too loud) with what to change. Calibrated on the user's eval clips, where voices peaking at 1-7 % of full scale lost words like "Echo".
+
 ### Fixed
 - Echo cut you off when you paused mid-sentence (it ends a turn after 0.7 s of silence). If the sentence sounds unfinished (Whisper writes "…", or it ends on a word like "and", "of", "about", "um"), Echo now keeps listening for up to `[audio].continuation_wait` = 4 s and joins the parts. Finished sentences are still answered right away. Audio is no longer thrown away between the parts.
 

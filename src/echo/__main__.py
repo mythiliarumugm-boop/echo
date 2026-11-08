@@ -26,6 +26,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--brain", choices=["openai", "rules"], help="override [brain].provider")
     parser.add_argument("-v", "--verbose", action="store_true", help="show debug logs")
     parser.add_argument("--list-devices", action="store_true", help="list microphones and exit")
+    parser.add_argument("--mic-test", action="store_true", help="check microphone level and exit")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     return parser.parse_args(argv)
 
@@ -65,6 +66,11 @@ def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
+    if args.mic_test:
+        from echo.speech.mic_test import run_mic_test
+
+        run_mic_test(load_settings(args.config).audio.input_device)
+        return 0
     if args.list_devices:
         from echo.speech.recorder import list_input_devices
 

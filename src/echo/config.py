@@ -31,6 +31,8 @@ class AudioConfig:
     pre_roll: float = 0.3
     min_speech: float = 0.25
     input_device: str = ""  # "" = Windows default; or part of the mic's name, or its index
+    continuation_wait: float = 4.0  # if a sentence sounds unfinished, wait this long for more
+    max_continuations: int = 3
 
 
 @dataclass(frozen=True)

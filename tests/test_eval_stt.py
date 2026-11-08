@@ -36,3 +36,17 @@ def test_wav_roundtrip(tmp_path):
     save_wav(tmp_path / "x.wav", pcm)
     clip = load_clip(tmp_path / "x.wav")
     assert clip.data == pcm and clip.sample_rate == 16000 and clip.sample_width == 2
+
+
+@pytest.mark.parametrize(
+    ("ref", "hyp"),
+    [
+        ("How many kilometres is it?", "How many kilometers is it?"),
+        ("Can you summarise it?", "Can you summarize it?"),
+        ("call Arjun at five thirty", "call Arjun at 5.30"),
+        ("on Monday at ten AM", "on Monday at 10am"),
+        ("my wifi password", "my Wi-Fi password"),
+    ],
+)
+def test_spelling_and_format_differences_are_not_errors(ref, hyp):
+    assert word_errors(ref, hyp)[0] == 0

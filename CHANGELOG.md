@@ -3,6 +3,9 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Fixed
+- Echo cut you off when you paused mid-sentence (it ends a turn after 0.7 s of silence). If the sentence sounds unfinished (Whisper writes "…", or it ends on a word like "and", "of", "about", "um"), Echo now keeps listening for up to `[audio].continuation_wait` = 4 s and joins the parts. Finished sentences are still answered right away. Audio is no longer thrown away between the parts.
+
 ### Changed
 - Plan: file access (index folders in place, plus browse and read on demand) and the own-files RAG eval move to Phase 3.
 

@@ -276,11 +276,25 @@ def score(only: list[str] | None) -> None:
     print(f"\nDetails saved to {out}")
 
 
+def parse_phrase_numbers(tokens: list[str], parser: argparse.ArgumentParser) -> list[int]:
+    """Accept '1 5 8', '1,5,8' or '1, 5, 8' -> [1, 5, 8]; reject anything else clearly."""
+    numbers = []
+    for part in ",".join(tokens).split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if not part.isdigit() or not 1 <= int(part) <= len(PHRASES):
+            parser.error(f"{part!r} is not a phrase number (use 1 to {len(PHRASES)})")
+        numbers.append(int(part))
+    return sorted(set(numbers))
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m echo.evals.stt")
     sub = parser.add_subparsers(dest="cmd", required=True)
     rec = sub.add_parser("record", help="record the test phrases with your microphone")
-    rec.add_argument("--redo", type=int, nargs="+", help="phrase numbers to re-record")
+    rec.add_argument("phrases", nargs="*", help="phrase numbers to re-record, e.g. 1 5 8 or 1,5,8")
+    rec.add_argument("--redo", nargs="+", default=[], help="same as the plain numbers")
     sc = sub.add_parser("score", help="score STT providers on the recordings")
     sc.add_argument("--only", nargs="+", help="provider names to score")
     args = parser.parse_args(argv)
@@ -289,7 +303,7 @@ def main(argv: list[str] | None = None) -> None:
 
     load_dotenv(PROJECT_ROOT / ".env")
     if args.cmd == "record":
-        record(args.redo)
+        record(parse_phrase_numbers(args.phrases + args.redo, parser) or None)
     else:
         score(args.only)
 

@@ -50,3 +50,40 @@ def test_wav_roundtrip(tmp_path):
 )
 def test_spelling_and_format_differences_are_not_errors(ref, hyp):
     assert word_errors(ref, hyp)[0] == 0
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["record", "1", "5", "8"],
+        ["record", "--redo", "1", "5", "8"],
+        ["record", "--redo", "1,5,8"],
+        ["record", "1,", "5,", "8"],
+        ["record", "8", "--redo", "1", "5", "5"],
+    ],
+)
+def test_record_accepts_any_reasonable_phrase_list(argv, monkeypatch):
+    import echo.evals.stt as stt
+
+    got = []
+    monkeypatch.setattr(stt, "record", lambda redo: got.append(redo))
+    stt.main(argv)
+    assert got == [[1, 5, 8]]
+
+
+def test_record_without_numbers_records_missing_ones(monkeypatch):
+    import echo.evals.stt as stt
+
+    got = []
+    monkeypatch.setattr(stt, "record", lambda redo: got.append(redo))
+    stt.main(["record"])
+    assert got == [None]
+
+
+@pytest.mark.parametrize("bad", ["31", "0", "abc"])
+def test_record_rejects_bad_numbers(bad, monkeypatch):
+    import echo.evals.stt as stt
+
+    monkeypatch.setattr(stt, "record", lambda redo: None)
+    with pytest.raises(SystemExit):
+        stt.main(["record", bad])

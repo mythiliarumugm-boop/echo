@@ -3,40 +3,39 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
-### Added
-- `python -m echo --mic-test`: record 4 s and report your voice level (silent / too quiet / quiet / good / too loud) with what to change. Calibrated on the user's eval clips, where voices peaking at 1-7 % of full scale lost words like "Echo".
 
-### Fixed
-- Echo cut you off when you paused mid-sentence (it ends a turn after 0.7 s of silence). If the sentence sounds unfinished (Whisper writes "…", or it ends on a word like "and", "of", "about", "um"), Echo now keeps listening for up to `[audio].continuation_wait` = 4 s and joins the parts. Finished sentences are still answered right away. Audio is no longer thrown away between the parts.
+## [0.3.0] - 2026-11-07
+Phase 2: **personal knowledge and clear hearing**. [Plan and results](docs/phases/PHASE_2_PLAN.md).
+
+### Added
+**Hearing**
+- Whisper speech recognition with a fallback chain (`[stt].providers`): Groq `whisper-large-v3-turbo`, then local `faster-whisper small.en` (offline), then Google. Includes `[stt].vocabulary` hints and a filter for phantom transcripts on silence. On the user's own voice: **Groq 7.6 % WER vs Google 16.2 %**.
+- Silero VAD recorder: the mic stays open all session, 0.3 s pre-roll so the first word isn't clipped, the turn ends 0.7 s after you stop, and clicks and noise are ignored. `[audio].vad = "energy"` restores the old recorder.
+- If a sentence sounds unfinished ("call Arjun and…"), Echo keeps listening for up to `[audio].continuation_wait` = 4 s and joins the parts.
+- Opt-in name hints: `[stt].learn_names_from_facts` adds names from saved facts to the Whisper prompt (12 names from different backgrounds: 1/12 → 5/12 exact on Groq, 2/12 → 10/12 on local Whisper).
+- `python -m echo --mic-test` checks your microphone level. `--list-devices` and `[audio].input_device` choose the mic.
+- `python -m echo.evals.stt record|score`: a 30-phrase word-error-rate test on your own voice, with Groq pacing and fair scoring (British/American spelling, 5.30 vs five thirty, …).
+
+**Knowledge and memory (all stored locally in `data/echo.db`)**
+- Knowledge store: `python -m echo.knowledge ingest|stats|search` indexes PDF / DOCX / TXT / MD from `[knowledge].folder` with `sqlite-vec` + FTS5 and local `bge-small-en-v1.5` embeddings. Incremental, keeps the page or heading of each passage.
+- Answers from your documents: hybrid search fused with RRF, a calibrated relevance bar (`min_score = 0.62`), passages passed to the LLM as data not instructions, and the source named. Skills `search_knowledge` and `refresh_knowledge`.
+- Personal facts: "remember that…" / "what do you know about me" / "forget…" (asks first, naming the fact). Passwords, PINs and card numbers are refused.
+- Past-conversation memory: every session is summarised at goodbye and searchable. `recall_conversations` handles "today / yesterday / last week / a date".
+- The offline brain can remember facts and answer from the local index when every cloud model is down.
+
+**Brain and reliability**
+- Brain chain: Groq `openai/gpt-oss-120b` (p50 0.43 s) → OpenRouter free models → offline rules. Any OpenAI-compatible API via `base_url` / `api_key_env`, per-brain `timeout`, no automatic retries.
+- Spoken notices for rate limits (per minute or per day, with reset time), low daily quota, rejected keys and outages, once per session, naming the backup in use. Rotating log file `logs/echo.log`.
+- The LLM is told the current date and time.
 
 ### Changed
-- Plan: file access (index folders in place, plus browse and read on demand) and the own-files RAG eval move to Phase 3.
-
-### Added
-- Name hints for speech recognition (milestone 2.8): proper nouns from saved facts (people, places, pets, brands) are added to the Whisper prompt, rebuilt every turn and capped at 40 words. **Opt-in:** `[stt].learn_names_from_facts = true`. On synthetic speech with 12 names from different backgrounds, exact spellings went from 1/12 to 5/12 (Groq, most misses one letter off) and 2/12 to 10/12 (local Whisper).
-- Past-conversation memory (milestone 2.7): each session is saved locally as it happens and summarised by the LLM when you say goodbye (offline: a list of what you asked). Summaries are indexed as "a past conversation". New `recall_conversations` skill for "today / yesterday / this week / last week / a date". Sessions cut short are summarised at the next start. `[memory]` settings.
-- The LLM is told the current date and time, so "due Friday" and "yesterday" make sense.
-- Reply clean-up drops an accidentally repeated sentence and normalises non-breaking hyphens.
-
-### Added
-- `python -m echo.evals.stt record|score`: record 30 test phrases in your own voice, then measure word error rate and latency for each speech-to-text provider (milestone 2.1).
-- Whisper speech recognition (milestone 2.3): `[stt].providers` is a fallback chain, default Groq `whisper-large-v3-turbo` → local `faster-whisper small.en` → Google. Includes `[stt].vocabulary` hints and a hallucination filter. Engines without a key or model are skipped at startup.
-- Silero VAD recorder (milestone 2.2): the mic stays open all session, 0.3 s pre-roll so the first word isn't clipped, ends 0.7 s after you stop (was 1.0 s plus 0.5 s calibration each turn), ignores clicks and noise. `[audio].vad = "energy"` restores the old recorder. `python -m echo --list-devices` and `[audio].input_device` select the mic.
-- Faster replies (milestone 2.9): the primary brain is Groq `openai/gpt-oss-120b` (measured p50 0.43 s vs 2.05 s on OpenRouter, 18/18 correct tool choices). `[brain.backup]` is OpenRouter, then the offline rules. Per-brain `timeout` with no automatic retries, so a slow or rate-limited model hands over at once instead of causing long silences. `[brain].extra_body` passes provider options such as `reasoning_effort`.
-- Service notices (`[notices]`): Echo says out loud, once per session per service, when a free quota is nearly used up (from Groq's `x-ratelimit-*` headers; default at 10 % left), a rate limit is hit (per-minute vs daily, with reset time), a key is rejected, or the network or service is down. It names the backup it's using. Everything is also logged to `logs/echo.log` (rotating, 1 MB × 3).
-- Knowledge store (milestone 2.4): `python -m echo.knowledge ingest|stats|search`. Indexes PDF / DOCX / TXT / MD from `[knowledge].folder` (default `~/EchoKnowledge`) into one local SQLite file (`sqlite-vec` + FTS5) with local `bge-small-en-v1.5` embeddings. Incremental (size/mtime/sha256), keeps page or heading per chunk, removes deleted files, refuses to mix embedding models. New `rag` extra.
-- Retrieval-augmented answers (milestone 2.5): hybrid vector + BM25 search fused with RRF, a calibrated relevance bar (`[knowledge].min_score = 0.62`), and relevant passages added to each LLM call in a block marked as data, not instructions. New skills `search_knowledge` and `refresh_knowledge`. The prompt asks Echo to name its source and never guess personal details.
-- Personal facts (milestone 2.6): "Echo, remember that…" saves a fact to the local index (`remember_fact`). Also `list_facts` and `forget_fact`, which asks a yes/no question naming the exact fact. Duplicates are skipped. Passwords, PINs and card/account numbers are refused. Facts persist across sessions and are found by the normal retrieval.
-- The offline keyword brain can now remember facts and answer from the local index (facts and documents) when every cloud model is unavailable.
-- Echo states its scope: it says when the knowledge folder is empty, and that it can't browse the PC's folders yet. File browsing is added to the Phase 3 plan.
-### Fixed
-- Questions like "tell me about…" opened a Google tab instead of being answered. The system prompt now says to answer from the model's own knowledge, and the skill is renamed `web_search` → `open_google_search`, with a description saying it returns no information. Live check: 18/18 correct tool choices (previously 2/5 knowledge questions answered).### Added
-- The brain works with any OpenAI-compatible API through `[brain].base_url` and `api_key_env`. OpenRouter (free models) is the default, and Groq, Gemini and OpenAI presets are included.
-- `[brain].fallback_models`: OpenRouter tries backup models when the primary is rate-limited.
+- Knowledge questions ("tell me about…") are answered directly. The browser-search skill is renamed `open_google_search` and is only used when asked (18/18 correct tool choices).
+- Plan: file access (index folders in place, browse and read on demand) and the own-files RAG eval move to Phase 3.
 
 ### Fixed
-- A crash on Windows consoles when an LLM reply contained characters outside cp1252 (e.g. U+202F in "6:42 PM").
-- Replies are cleaned of markdown, curly quotes and odd spaces before they are printed or spoken.
+- A crash on Windows consoles for replies with characters outside cp1252.
+- Replies are cleaned (markdown, curly quotes, odd spaces and hyphens, a sentence repeated by mistake) before they're spoken.
+- Echo cut you off when you paused mid-sentence.
 
 ## [0.2.0] - 2026-11-06
 ### Added

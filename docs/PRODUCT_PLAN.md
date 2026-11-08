@@ -1,7 +1,7 @@
 # Echo — Product Plan
 
 **E.C.H.O. — Enhanced Computer Helping Operator**
-Status: v0.2 (modular foundation) · Last updated: 2026-11-06
+Status: v0.3.0 (personal knowledge and clear hearing) · Last updated: 2026-11-07
 
 ---
 
@@ -82,7 +82,7 @@ Mobile apps, multiple users, voice cloning, local LLM training, macOS/Linux pack
 |---|---|---|---|---|
 | 0 | v0.1 ✅ | Prototype | Single-file keyword bot (`legacy/echo_v1.py`) | Talks and opens apps |
 | 1 | **v0.2 ✅** | **Modular foundation and cloud brain** | Package layout, interfaces, skills and risk tiers, safety policy, config, console mode, tests, CI, git workflow. LLM brain with tool calling on any OpenAI-compatible API (OpenRouter free models by default, with fallback models) | Live conversation with tool use works |
-| 2 | v0.3 | **Personal knowledge and clear hearing** ([plan](phases/PHASE_2_PLAN.md)) | RAG over your files, facts told by voice and past conversations (local index). Silero VAD and Groq Whisper STT with a local fallback. WER and RAG eval sets | WER ≤ ½ the Google baseline, RAG eval ≥ 80 % |
+| 2 | **v0.3 ✅** | **Personal knowledge and clear hearing** ([plan](phases/PHASE_2_PLAN.md)) | RAG over your files, facts told by voice and past conversations (local index). Silero VAD and Groq Whisper STT with a local fallback. WER and RAG eval sets | WER ≤ ½ the Google baseline, RAG eval ≥ 80 % |
 | 3 | v0.4 | **Doing things** | **File access first** (read-only, `SAFE`, limited to folders allowed in settings, never the whole drive, sensitive files skipped): (A) index chosen folders *in place*, no copies, and (B) browse and read on demand with `list_folder` ("what's in my Downloads?"), `find_files` ("find my resume") and `read_file` ("summarise my cheat sheet"). Includes the RAG eval moved from Phase 2 (≥ 16/20 questions about your own files). Then task execution and system controls (volume, brightness, apps, windows, moving/renaming/deleting files) as `CONFIRM`-tier skills. ElevenLabs voice. Wake word, barge-in, push-to-talk hotkey | 10 real daily tasks done by voice, zero unconfirmed risky actions |
 | 4 | v0.5 | **Integrations** | Calendar, email, music, notes apps. Streaming replies. Cost logging. Optional local or no-logging model for private data | Daily-driver for a week |
 | 5 | v1.0 | **Desktop agent** | `echo.agent`: screen perception, planner, act/verify loop, step budget, kill word and hotkey, autonomy settings UI | Completes 5 scripted multi-app tasks unattended with zero unconfirmed risky actions |

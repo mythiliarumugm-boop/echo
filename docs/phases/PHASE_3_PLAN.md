@@ -21,7 +21,7 @@ Echo works with your files where they already are, and does tasks on the PC for 
 |---|---|---|---|
 | 3.1 | `feat/file-access` | `FileAccess` gate. `list_folder`, `find_files`, `read_file`, `open_file`. In-place indexing with private-file filters, remembered skips, background and periodic re-index. Honest "it's private" answers | ✅ |
 | 3.2 | `feat/file-actions` | `delete_files` (Recycle Bin), `move_files`, `rename_file`, `create_folder`: `CONFIRM`, list read back before acting, bulk limit | ✅ |
-| 3.3 | `feat/system-controls` | Volume / mute / media keys, open / close / switch apps, show desktop, screenshot, brightness, lock, sleep | ⏳ |
+| 3.3 | `feat/system-controls` | Volume / mute / media keys, open / close / switch apps, show desktop, screenshot, brightness, lock, sleep | ✅ |
 | 3.4 | `feat/barge-in` | Interrupt Echo while it is speaking; push-to-talk hotkey; wake word | later |
 | — | `chore/release-v0.4.0` | Docs, own-files RAG eval (≥ 16/20), tag | ⏳ |
 
@@ -34,3 +34,8 @@ Echo works with your files where they already are, and does tasks on the PC for 
 
 ## 3.2 results (live, 2026-11-15)
 "Delete my old draft files in the echo test cleanup folder" → *"Should I move these 3 files to the Recycle Bin: old_draft_1.txt, old_draft_2.txt and old_draft_3.txt?"* → "yes" → only those 3 went to the Recycle Bin, `final_report.txt` was untouched, and the audit log recorded it. In the first attempt the LLM also asked "shall I?" itself, a double confirmation. The prompt now leaves confirmation to the tool. A non-yes answer ("goodbye") was correctly treated as no.
+
+## 3.3 results (live, 2026-11-15)
+Real Windows calls checked: brightness read (39 %), volume keys (net-zero test), 15 visible windows enumerated. Conversation: "what's my screen brightness" → 39 %; "volume up a little" / "back down" → ±10 %; "lock my computer" → *"Should I lock the PC now?"* → "no" → not locked.
+
+**Bug found and fixed:** the lock question was asked twice. Groq ran `lock_pc`, then hit its per-minute limit while writing the reply, and the backup brain re-ran the whole request. Side-effect actions could have repeated. Echo now never hands over after actions have run in the turn, and replies from their results.

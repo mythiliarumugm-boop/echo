@@ -113,6 +113,11 @@ class FilesConfig:
 
 
 @dataclass(frozen=True)
+class SystemConfig:
+    enabled: bool = True  # volume, media, brightness, apps, windows, lock, sleep
+
+
+@dataclass(frozen=True)
 class MemoryConfig:
     save_conversations: bool = True  # summaries go into the local knowledge index
     min_user_turns: int = 2          # shorter sessions are not kept
@@ -130,6 +135,7 @@ class Settings:
     knowledge: KnowledgeConfig = field(default_factory=KnowledgeConfig)
     memory: MemoryConfig = field(default_factory=MemoryConfig)
     files: FilesConfig = field(default_factory=FilesConfig)
+    system: SystemConfig = field(default_factory=SystemConfig)
 
 
 def resolve_path(value: str) -> Path:
@@ -180,4 +186,5 @@ def load_settings(path: str | Path | None = None) -> Settings:
         knowledge=_build(KnowledgeConfig, "knowledge", data),
         memory=_build(MemoryConfig, "memory", data),
         files=_build(FilesConfig, "files", data),
+        system=_build(SystemConfig, "system", data),
     )

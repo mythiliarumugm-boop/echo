@@ -25,6 +25,19 @@ from echo.skills.base import Risk, SkillRegistry
 log = logging.getLogger(__name__)
 
 
+def reply_from_tool_results(results: list[str]) -> str:
+    """A short spoken reply built only from what the tools reported (no LLM needed)."""
+    last = results[-1]
+    if last.startswith("The user did not allow"):
+        return "Okay, I didn't do that."
+    if last.startswith(("Not done:", "Not allowed:")):
+        return last.split(":", 1)[1].strip()
+    if last.startswith("Error"):
+        return "Sorry, that didn't work."
+    first_line = last.splitlines()[0]
+    return first_line if len(first_line) <= 200 else "Done."
+
+
 class OpenAIBrain:
     def __init__(
         self,
@@ -113,6 +126,7 @@ class OpenAIBrain:
         if body:
             extra["extra_body"] = body
 
+        tool_results: list[str] = []  # actions already carried out during THIS turn
         for _ in range(self.max_tool_rounds):
             try:
                 completion = self._create(model=self.model, messages=messages, **extra)
@@ -120,6 +134,11 @@ class OpenAIBrain:
                 # INFO: the fallback/notices layer prints the one user-facing warning.
                 log.info("LLM %s failed: %s: %s", self.name, type(exc).__name__, exc)
                 log.debug("LLM failure details", exc_info=True)
+                if tool_results:
+                    # Never hand over to the backup brain now: it would start the request
+                    # again and repeat actions (a second delete, volume +20 instead of +10).
+                    log.warning("LLM failed after running tools; replying from their results")
+                    return reply_from_tool_results(tool_results)
                 raise BrainError("I'm having trouble reaching my language model.") from exc
 
             message = completion.choices[0].message
@@ -149,6 +168,7 @@ class OpenAIBrain:
                 except json.JSONDecodeError:
                     args = {}
                 result = self.executor.execute(call.function.name, args)
+                tool_results.append(result)
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": result})
 
         return "Sorry, that request needed more steps than I'm allowed to take."

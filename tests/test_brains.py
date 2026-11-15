@@ -137,3 +137,38 @@ def test_fallback_brain_uses_rules_when_llm_fails(executor, registry):
     llm, _ = make_brain(executor, registry, [RuntimeError("network down")])
     brain = FallbackBrain(llm, RuleBasedBrain(executor))
     assert ask(brain, "what time is it").startswith("It is")
+
+
+def test_failure_after_an_action_does_not_hand_over_and_repeat_it(executor, registry):
+    """Groq ran a tool, then hit a rate limit: the backup must NOT redo the action."""
+    from echo.brain.fallback import FallbackBrain
+
+    calls = []
+    registry.get("get_time")  # exists
+    primary_client = FakeClient([
+        _completion(tool_calls=[_tool_call("c1", "get_time", {})]),
+        RuntimeError("429 rate limit"),                      # fails AFTER the tool ran
+    ])
+    primary = OpenAIBrain(executor, registry, "m", "sys", client=primary_client)
+
+    class Backup:
+        def respond(self, conv):
+            calls.append("backup")
+            return "backup answer"
+
+    reply = ask(FallbackBrain(primary, Backup()), "what time is it")
+    assert reply.startswith("It is") and calls == []          # answered from the tool result
+
+
+@pytest.mark.parametrize(
+    ("results", "spoken"),
+    [(["The user did not allow lock_pc to run."], "Okay, I didn't do that."),
+     (["Not done: There are 2 files called notes.txt."], "There are 2 files called notes.txt."),
+     (["Error: volume failed."], "Sorry, that didn't work."),
+     (["Moved 3 file(s) to the Recycle Bin: a, b and c."],
+      "Moved 3 file(s) to the Recycle Bin: a, b and c.")],
+)
+def test_reply_from_tool_results(results, spoken):
+    from echo.brain.openai_brain import reply_from_tool_results
+
+    assert reply_from_tool_results(results) == spoken

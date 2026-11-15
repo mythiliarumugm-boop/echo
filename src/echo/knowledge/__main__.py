@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import sys
 import time
 
@@ -36,18 +37,20 @@ def main(argv: list[str] | None = None) -> int:
     store, embedder = open_store(cfg)
     try:
         if args.cmd == "ingest":
-            from echo.knowledge.ingest import ingest_folder
+            from echo.app import build_files, index_folders
+            from echo.skills.base import SkillRegistry
 
-            folder = resolve_path(args.folder or cfg.folder)
-            if not folder.exists():
-                folder.mkdir(parents=True)
-                print(f"Created {folder} - put your PDF / Word / .txt / .md files there and "
-                      "run this again.")
-                return 0
-            print(f"Indexing {folder} ...")
+            settings = load_settings()
+            if args.folder:
+                settings = dataclasses.replace(
+                    settings, knowledge=dataclasses.replace(cfg, folder=args.folder))
+            access = build_files(settings, SkillRegistry())
+            where = [str(resolve_path(settings.knowledge.folder))]
+            if access is not None and settings.files.index_in_place:
+                where += [access.label(r) for r in access.roots]
+            print("Indexing (in place, private files skipped): " + ", ".join(where))
             t = time.perf_counter()
-            report = ingest_folder(store, embedder, folder, cfg.exclude, cfg.max_file_mb,
-                                   cfg.chunk_words, cfg.overlap_words, progress=print)
+            report = index_folders(settings, store, embedder, access, progress=print)
             for name, reason in report.skipped:
                 print(f"  skipped {name}: {reason}")
             print(f"Done in {time.perf_counter() - t:.1f}s: {report.summary()}")

@@ -1,0 +1,33 @@
+# Phase 3 — Doing things on the PC (v0.4.0)
+
+Status: **In progress** · Started: 2026-11-15 · Previous: [Phase 2](PHASE_2_PLAN.md) (v0.3.0)
+
+## Goals
+Echo works with your files where they already are, and does tasks on the PC for you, always asking before anything that changes or could lose data.
+
+## Decisions (2026-11-15)
+| Topic | Decision |
+|---|---|
+| Folders Echo may see | **Downloads, Documents (local + OneDrive), Desktop (OneDrive)**. Nothing else. The Echo project folder is excluded |
+| File mode | **Both**: (A) index readable documents *in place*, no copies, and (B) list / find / read / open on request |
+| New files | Picked up automatically: re-index at startup, **every 10 min** while running, and on "refresh my files". `find_files` sees new files within 15 s |
+| Private files | Hidden, never read or indexed. Detected **by name** (visa, I-94, transcript, resume, bank, medical, immigration, SOF…) and **by content** (filled-in fields: "Date of birth: …", "Passport No: …", "Patient ID: …"). The user chose to keep files named after them visible. `[files].private_words` is available |
+| File tasks | Echo **finds the files, reads the list back, asks "yes?"**, then acts. Deletes go to the **Recycle Bin** |
+| System controls | Volume and media · apps and windows · brightness, lock, sleep. Lock, sleep and closing apps ask first |
+| Voice | **Keep the current Windows voice**. ElevenLabs is removed from the plan |
+
+## Milestones
+| # | Branch | Deliverable | Status |
+|---|---|---|---|
+| 3.1 | `feat/file-access` | `FileAccess` gate. `list_folder`, `find_files`, `read_file`, `open_file`. In-place indexing with private-file filters, remembered skips, background and periodic re-index. Honest "it's private" answers | ✅ |
+| 3.2 | `feat/file-actions` | `delete_files` (Recycle Bin), `move_files`, `rename_file`, `create_folder`: `CONFIRM`, list read back before acting, bulk limit | ⏳ |
+| 3.3 | `feat/system-controls` | Volume / mute / media keys, open / close / switch apps, show desktop, screenshot, brightness, lock, sleep | ⏳ |
+| 3.4 | `feat/barge-in` | Interrupt Echo while it is speaking; push-to-talk hotkey; wake word | later |
+| — | `chore/release-v0.4.0` | Docs, own-files RAG eval (≥ 16/20), tag | ⏳ |
+
+## 3.1 results (live, 2026-11-15)
+- 4 folders, **310 visible files**. Visa, I-94, transcripts, resumes, the bank-like SOF form and the immigration letter are hidden.
+- In-place indexing: **159 documents, 2,712 passages in 5½ min** first time. Incremental re-run of 205 documents: **5 s**.
+- Remembered skips: 34 scans with no text, 8 files over 25 MB, 1 unreadable. A **real medical lab report was caught by its content** (DOB + Patient ID) and kept out. 3 course files wrongly flagged by the first content rule were fixed (form fields with values, not topic words).
+- New-file test: created → indexed in **0.4 s** → found by meaning (0.83). Deleted → removed in 0.3 s.
+- Conversation: the newest Downloads files, the percolation assignment requirements and a cheat-sheet summary were all answered from real files. "Can you read my visa" → *"I can't access private files like a visa document."*

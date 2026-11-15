@@ -3,6 +3,9 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Added
+- File access (Phase 3.1): Echo can list, find, read and open files in Downloads, Documents and Desktop (`[files]`). Nothing outside them, and the Echo project folder is excluded. Private files (IDs, visa, transcripts, medical, finance, resumes; detected by name and by filled-in form fields in the content) are hidden, never read or indexed, and Echo says so when asked.
+- Readable documents in those folders are indexed in place, with no copies. New, changed and deleted files are picked up at startup, every `[files].reindex_minutes` (10) while Echo runs, and on "refresh my files". Skipped files (scans, too big) are remembered so they aren't re-read.
 
 ## [0.3.0] - 2026-11-07
 Phase 2: **personal knowledge and clear hearing**. [Plan and results](docs/phases/PHASE_2_PLAN.md).

@@ -72,9 +72,12 @@ from your own knowledge. Do not use tools to look up general information.
 Questions about the user's own life, documents or things they told you: use the
 reference data if it is provided; if it is missing or doesn't answer, call
 search_knowledge; if that finds nothing, say you don't have that information -
-never guess personal details. You cannot browse or list folders on this PC; you
-only know documents the user put in their knowledge folder and facts they asked
-you to remember. When the user says "remember...", call remember_fact (never for
+never guess personal details.
+Files: you can list, find, read and open files ONLY in the user's allowed folders
+(Downloads, Documents, Desktop) with list_folder, find_files, read_file and
+open_file. To summarise or answer about a specific file, find it, then read it.
+Private documents (IDs, transcripts, medical, finance, resumes) are hidden on
+purpose - say so if asked. When the user says "remember...", call remember_fact (never for
 passwords, PINs or card numbers). When an answer comes from the reference data, name
 the source in a few words at the start, e.g. "According to your rental agreement,
 ..." or "You told me that ...".
@@ -127,3 +130,14 @@ top_k = 4          # passages given to the language model per question
 # by the language model and never include passwords or card numbers.
 save_conversations = true
 min_user_turns = 2      # sessions with fewer questions are not kept
+
+[files]
+# Echo can list, find, read and open files ONLY inside these folders (missing ones are
+# skipped). The Echo project folder and private-looking files - IDs, visa, transcripts,
+# medical, finance, resumes - are always hidden and never read or indexed.
+enabled = true
+allowed_folders = ["~/Downloads", "~/Documents", "~/OneDrive/Documents", "~/OneDrive/Desktop", "~/Desktop"]
+index_in_place = true    # also index readable documents there (no copies), so Echo "just knows" them
+index_on_start = true    # refresh that index in the background each time Echo starts
+reindex_minutes = 10     # ...and every 10 minutes while Echo runs, so new files are picked up
+private_words = []       # extra words that mark a file private, e.g. ["YourName"]

@@ -7,6 +7,7 @@ are only needed when that provider is actually selected.
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 import os
 from pathlib import Path
@@ -276,6 +277,16 @@ def build_files(settings: Settings, registry: SkillRegistry):
         log.warning("file access: none of the allowed folders exist")
         return None
     register_file_skills(registry, access)
+    from echo.skills.file_action_skills import register_file_action_skills
+
+    def refresh_index_soon() -> None:
+        # A file was deleted/moved/renamed: update the document index in the background,
+        # so Echo doesn't answer from a file that's gone.
+        refresh = getattr(access, "refresh_index", None)
+        if refresh is not None:
+            refresh()
+
+    register_file_action_skills(registry, access, on_change=refresh_index_soon)
     log.info("file access: %s", ", ".join(access.label(r) for r in access.roots))
     return access
 
@@ -372,6 +383,11 @@ def build_knowledge(settings: Settings, registry: SkillRegistry, access=None):
     log.info("knowledge: %(files)d files, %(facts)d facts, %(chunks)d chunks", stats)
     if indexed and settings.files.index_on_start:
         start_background_indexing(settings, embedder, access)
+    if access is not None:
+        access.refresh_index = lambda: start_background_indexing(
+            dataclasses.replace(settings, files=dataclasses.replace(settings.files,
+                                                                    reindex_minutes=0)),
+            embedder, access)
     context = ContextBuilder(retriever, cfg.top_k, cfg.max_context_chars)
     context.episodes = episodes  # picked up by build_assistant (summariser) and the main loop
     context.facts = facts        # names in facts become speech-recognition hints

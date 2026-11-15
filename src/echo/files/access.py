@@ -238,6 +238,51 @@ class FileAccess:
             raise AccessDenied(f"I couldn't find a file called {raw!r} in the allowed folders.")
         return matches[0].path
 
+    # -- strict resolution for actions that change things -------------------------------
+    def resolve_exact(self, name_or_path: str) -> Path:
+        """For delete/move/rename: an exact path, or a file name that matches exactly ONE
+        visible file. Never a fuzzy guess - a wrong guess here could lose the wrong file."""
+        raw = name_or_path.strip().strip('"').replace("/", "\\")
+        candidate = Path(raw).expanduser()
+        if candidate.is_absolute() or "\\" in raw:
+            options = [candidate] if candidate.is_absolute() else (
+                [r / raw for r in self.roots] + [Path.home() / raw])
+            for c in options:
+                c = c.resolve()
+                if c.exists():
+                    if not self.allowed(c) or is_sensitive_name(c):
+                        raise AccessDenied(f"{raw} is private or outside my allowed folders.")
+                    return c
+            raise AccessDenied(f"{raw} doesn't exist.")
+        same = [e.path for e in self.all_files() if e.path.name.lower() == raw.lower()]
+        if len(same) == 1:
+            return same[0]
+        if len(same) > 1:
+            raise AccessDenied(
+                f"There are {len(same)} files called {raw}: "
+                + "; ".join(self.label(p) for p in same[:5]) + ". Say which one (use the path).")
+        if self.hidden_matches(Path(raw).stem):
+            raise AccessDenied(f"{raw} looks like a private document, so I won't touch it.")
+        raise AccessDenied(f"No file called exactly {raw!r}. Use find_files to get exact names.")
+
+    def resolve_many(self, names: list[str], limit: int = 25) -> list[Path]:
+        if not names:
+            raise AccessDenied("No files were given.")
+        if len(names) > limit:
+            raise AccessDenied(f"That's {len(names)} files - I do at most {limit} at a time.")
+        paths = list(dict.fromkeys(self.resolve_exact(n) for n in names))
+        return paths
+
+    def destination_folder(self, where: str) -> Path:
+        folders = self.resolve_folders(where)
+        if len(folders) > 1:
+            raise AccessDenied(f"{where!r} could mean " + " or ".join(
+                self.label(f) for f in folders) + ". Say which one.")
+        return folders[0]
+
+    def invalidate(self) -> None:
+        self._cache = None
+
     def read(self, name_or_path: str) -> tuple[Path, str]:
         from echo.knowledge.loaders import SUPPORTED, load_file
 

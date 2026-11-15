@@ -14,6 +14,7 @@ dependencies = [
   "SpeechRecognition>=3.10",
   "pyttsx3>=2.90",
   "python-dotenv>=1.0",
+  "send2trash>=1.8",  # file deletes go to the Recycle Bin
 ]
 
 [project.optional-dependencies]

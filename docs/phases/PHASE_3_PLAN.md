@@ -20,7 +20,7 @@ Echo works with your files where they already are, and does tasks on the PC for 
 | # | Branch | Deliverable | Status |
 |---|---|---|---|
 | 3.1 | `feat/file-access` | `FileAccess` gate. `list_folder`, `find_files`, `read_file`, `open_file`. In-place indexing with private-file filters, remembered skips, background and periodic re-index. Honest "it's private" answers | ✅ |
-| 3.2 | `feat/file-actions` | `delete_files` (Recycle Bin), `move_files`, `rename_file`, `create_folder`: `CONFIRM`, list read back before acting, bulk limit | ⏳ |
+| 3.2 | `feat/file-actions` | `delete_files` (Recycle Bin), `move_files`, `rename_file`, `create_folder`: `CONFIRM`, list read back before acting, bulk limit | ✅ |
 | 3.3 | `feat/system-controls` | Volume / mute / media keys, open / close / switch apps, show desktop, screenshot, brightness, lock, sleep | ⏳ |
 | 3.4 | `feat/barge-in` | Interrupt Echo while it is speaking; push-to-talk hotkey; wake word | later |
 | — | `chore/release-v0.4.0` | Docs, own-files RAG eval (≥ 16/20), tag | ⏳ |
@@ -31,3 +31,6 @@ Echo works with your files where they already are, and does tasks on the PC for 
 - Remembered skips: 34 scans with no text, 8 files over 25 MB, 1 unreadable. A **real medical lab report was caught by its content** (DOB + Patient ID) and kept out. 3 course files wrongly flagged by the first content rule were fixed (form fields with values, not topic words).
 - New-file test: created → indexed in **0.4 s** → found by meaning (0.83). Deleted → removed in 0.3 s.
 - Conversation: the newest Downloads files, the percolation assignment requirements and a cheat-sheet summary were all answered from real files. "Can you read my visa" → *"I can't access private files like a visa document."*
+
+## 3.2 results (live, 2026-11-15)
+"Delete my old draft files in the echo test cleanup folder" → *"Should I move these 3 files to the Recycle Bin: old_draft_1.txt, old_draft_2.txt and old_draft_3.txt?"* → "yes" → only those 3 went to the Recycle Bin, `final_report.txt` was untouched, and the audit log recorded it. In the first attempt the LLM also asked "shall I?" itself, a double confirmation. The prompt now leaves confirmation to the tool. A non-yes answer ("goodbye") was correctly treated as no.

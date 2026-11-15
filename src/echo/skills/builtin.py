@@ -9,6 +9,8 @@ import webbrowser
 from urllib.parse import quote_plus
 
 from echo.skills.base import Risk, Skill, SkillRegistry
+from echo.system.windows import APPS as _SYSTEM_APPS
+from echo.system.windows import app_key
 
 JOKES = [
     "Why do programmers prefer dark mode? Because light attracts bugs.",
@@ -24,11 +26,9 @@ WEBSITES = {
     "gmail": "https://mail.google.com",
     "github": "https://github.com",
 }
-APPS = {
-    "notepad": "notepad.exe",
-    "calculator": "calc.exe",
-    "paint": "mspaint.exe",
-}
+# App name -> what to launch. The full table (with process names for closing and window
+# titles for switching) lives in echo.system.windows.
+APPS = {name: target for name, (target, _image, _title) in _SYSTEM_APPS.items()}
 
 
 def get_time() -> str:
@@ -60,11 +60,14 @@ def open_website(site: str) -> str:
 
 
 def open_app(app: str) -> str:
-    executable = APPS.get(app.strip().lower())
-    if executable is None:
+    key = app_key(app)
+    if key is None:
         return f"I can't open {app}. I know: {', '.join(APPS)}."
-    os.startfile(executable)  # type: ignore[attr-defined]  # Windows-only
-    return f"Opening {app}."
+    try:
+        os.startfile(APPS[key])  # type: ignore[attr-defined]  # Windows-only
+    except OSError:
+        return f"{key.title()} doesn't seem to be installed on this PC."
+    return f"Opening {key}."
 
 
 def register_builtin_skills(registry: SkillRegistry) -> SkillRegistry:

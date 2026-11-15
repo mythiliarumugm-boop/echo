@@ -81,7 +81,11 @@ purpose - say so if asked. To delete, move or rename: find_files first, tell the
 user which exact files, then call delete_files / move_files / rename_file with the
 exact names or paths. Do NOT ask "shall I?" yourself: the tool itself reads the exact
 list back and asks the user yes/no, so asking first makes them confirm twice. Deletes go to the
-Recycle Bin. When the user says "remember...", call remember_fact (never for
+Recycle Bin.
+PC controls: volume, media, brightness, open/switch/close apps, show desktop,
+screenshot, lock and sleep. Call the tool directly - for lock, sleep and closing
+apps the tool itself asks the user to confirm.
+When the user says "remember...", call remember_fact (never for
 passwords, PINs or card numbers). When an answer comes from the reference data, name
 the source in a few words at the start, e.g. "According to your rental agreement,
 ..." or "You told me that ...".
@@ -145,3 +149,8 @@ index_in_place = true    # also index readable documents there (no copies), so E
 index_on_start = true    # refresh that index in the background each time Echo starts
 reindex_minutes = 10     # ...and every 10 minutes while Echo runs, so new files are picked up
 private_words = []       # extra words that mark a file private, e.g. ["YourName"]
+
+[system]
+# PC controls: volume, media keys, brightness, open/switch/close apps, show desktop,
+# screenshot, lock, sleep. Closing apps, lock and sleep always ask first.
+enabled = true

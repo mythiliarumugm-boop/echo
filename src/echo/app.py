@@ -398,6 +398,11 @@ def build_assistant(settings: Settings, text_mode: bool = False) -> Assistant:
     notices = ServiceNotices(settings.notices.spoken, settings.notices.usage_warning)
     registry = register_builtin_skills(SkillRegistry())
     access = build_files(settings, registry)
+    if settings.system.enabled and os.name == "nt":
+        from echo.skills.system_skills import register_system_skills
+        from echo.system.windows import WindowsSystem
+
+        register_system_skills(registry, WindowsSystem())
     context_provider = build_knowledge(settings, registry, access)
     ears, mouth = build_channels(settings, text_mode, notices,
                                  build_vocabulary(settings, context_provider))

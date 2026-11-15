@@ -7,6 +7,10 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - File access (Phase 3.1): Echo can list, find, read and open files in Downloads, Documents and Desktop (`[files]`). Nothing outside them, and the Echo project folder is excluded. Private files (IDs, visa, transcripts, medical, finance, resumes; detected by name and by filled-in form fields in the content) are hidden, never read or indexed, and Echo says so when asked.
 - Readable documents in those folders are indexed in place, with no copies. New, changed and deleted files are picked up at startup, every `[files].reindex_minutes` (10) while Echo runs, and on "refresh my files". Skipped files (scans, too big) are remembered so they aren't re-read.
 - File actions (Phase 3.2): `delete_files` (to the Recycle Bin), `move_files` and `rename_file` ask a yes/no question that reads the exact files back first. Exact names or paths only, never a fuzzy guess; ambiguous names are refused. Nothing is overwritten, at most 25 files at a time, and private files can't be touched. `create_folder` doesn't need confirmation. The document index refreshes after every change.
+- System controls (Phase 3.3): volume (up / down / set / mute), media keys, brightness (get / set / up / down), open apps (now Chrome, Edge, Word, Excel, PowerPoint, VS Code, Settings, File Explorer, Terminal, Teams, Spotify…), switch to an app, show the desktop, screenshot. Closing an app, lock and sleep ask first. Built on plain Windows calls, no new packages. `[system]` settings.
+
+### Fixed
+- If the language model failed *after* running an action in the same turn (e.g. a per-minute rate limit), the backup brain started the request again and could repeat the action (a second lock prompt; volume changed twice). Echo now replies from what was already done instead.
 
 ## [0.3.0] - 2026-11-07
 Phase 2: **personal knowledge and clear hearing**. [Plan and results](docs/phases/PHASE_2_PLAN.md).

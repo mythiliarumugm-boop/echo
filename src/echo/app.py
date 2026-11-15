@@ -259,7 +259,77 @@ def make_summariser(brain: Brain):
     return summarise
 
 
-def build_knowledge(settings: Settings, registry: SkillRegistry):
+def build_files(settings: Settings, registry: SkillRegistry):
+    """File access limited to [files].allowed_folders; registers list/find/read/open skills."""
+    cfg = settings.files
+    if not cfg.enabled:
+        return None
+    from echo.files.access import FileAccess, set_private_words
+    from echo.skills.file_skills import register_file_skills
+
+    set_private_words(cfg.private_words)
+    roots = list(dict.fromkeys(resolve_path(f).resolve() for f in cfg.allowed_folders))
+    access = FileAccess([r for r in roots if r.is_dir()],
+                        excluded=[PROJECT_ROOT, resolve_path(settings.knowledge.db_path).parent],
+                        max_read_chars=cfg.max_read_chars)
+    if not access.roots:
+        log.warning("file access: none of the allowed folders exist")
+        return None
+    register_file_skills(registry, access)
+    log.info("file access: %s", ", ".join(access.label(r) for r in access.roots))
+    return access
+
+
+def index_folders(settings: Settings, store, embedder, access=None, progress=None):
+    """Index the knowledge folder and (if enabled) the allowed folders in place."""
+    from echo.files.access import is_sensitive_name, is_sensitive_text
+    from echo.knowledge.ingest import ingest_folders
+
+    cfg = settings.knowledge
+    folders = [resolve_path(cfg.folder)]
+    if access is not None and settings.files.index_in_place:
+        folders += access.roots
+    return ingest_folders(
+        store, embedder, folders, exclude=cfg.exclude, max_file_mb=cfg.max_file_mb,
+        chunk_words=cfg.chunk_words, overlap_words=cfg.overlap_words, progress=progress,
+        skip_path=lambda p: "private" if is_sensitive_name(p) else None,
+        skip_text=lambda t: "looks personal" if is_sensitive_text(t) else None,
+        prune_dir=(access.is_excluded if access is not None else None),
+    )
+
+
+def start_background_indexing(settings: Settings, embedder, access) -> None:
+    """Keep the in-place index fresh without blocking the conversation: once at startup,
+    then every [files].reindex_minutes, so files added while Echo runs are picked up.
+    Unchanged files cost only a stat() each, so a refresh takes seconds."""
+    import threading
+    import time as _time
+
+    def run() -> None:
+        from echo.knowledge.store import KnowledgeStore
+
+        while True:
+            try:
+                store = KnowledgeStore(resolve_path(settings.knowledge.db_path), embedder.name,
+                                       embedder.dim)
+                report = index_folders(settings, store, embedder, access)
+                store.close()
+                log.info("background indexing done: %s", report.summary())
+                changed = len(report.added) + len(report.updated)
+                if changed or report.removed:
+                    print(f"(Your documents changed: {changed} new or updated, "
+                          f"{len(report.removed)} removed. I'm up to date.)")
+            except Exception:
+                log.exception("background indexing failed")
+            minutes = settings.files.reindex_minutes
+            if minutes <= 0:
+                return
+            _time.sleep(minutes * 60)
+
+    threading.Thread(target=run, name="echo-indexer", daemon=True).start()
+
+
+def build_knowledge(settings: Settings, registry: SkillRegistry, access=None):
     """Open the local knowledge index; register its skills; return the context provider.
 
     Returns None (and Echo works exactly as before) if knowledge is disabled or the
@@ -272,7 +342,6 @@ def build_knowledge(settings: Settings, registry: SkillRegistry):
         from echo.knowledge.context import ContextBuilder
         from echo.knowledge.embedder import FastEmbedEmbedder
         from echo.knowledge.episodes import EpisodeMemory
-        from echo.knowledge.ingest import ingest_folder
         from echo.knowledge.memory import FactMemory
         from echo.knowledge.retriever import Retriever
         from echo.knowledge.store import KnowledgeStore
@@ -288,23 +357,21 @@ def build_knowledge(settings: Settings, registry: SkillRegistry):
     folder = resolve_path(cfg.folder)
 
     def refresh() -> str:
-        if not folder.is_dir():
-            return f"The knowledge folder {folder} doesn't exist yet."
-        report = ingest_folder(store, embedder, folder, cfg.exclude, cfg.max_file_mb,
-                               cfg.chunk_words, cfg.overlap_words)
-        return f"Knowledge folder re-indexed: {report.summary()}."
+        report = index_folders(settings, store, embedder, access)
+        return f"Re-indexed your documents: {report.summary()}."
 
     episodes = None
     if settings.memory.save_conversations:
         episodes = EpisodeMemory(store, embedder, None, settings.memory.min_user_turns)
     facts = FactMemory(store, embedder)
-    register_knowledge_skills(registry, retriever, refresh, facts, folder,
-                              episodes)
+    indexed = list(access.roots) if access is not None and settings.files.index_in_place else []
+    labels = [access.label(r) for r in indexed] if indexed else None
+    register_knowledge_skills(registry, retriever, refresh, facts, folder, episodes,
+                              indexed_folders=labels)
     stats = store.stats()
     log.info("knowledge: %(files)d files, %(facts)d facts, %(chunks)d chunks", stats)
-    if stats["files"] == 0:
-        print(f"(Knowledge folder is empty: add documents to {folder} and run "
-              "'python -m echo.knowledge ingest', or say 'refresh my files'.)")
+    if indexed and settings.files.index_on_start:
+        start_background_indexing(settings, embedder, access)
     context = ContextBuilder(retriever, cfg.top_k, cfg.max_context_chars)
     context.episodes = episodes  # picked up by build_assistant (summariser) and the main loop
     context.facts = facts        # names in facts become speech-recognition hints
@@ -314,7 +381,8 @@ def build_knowledge(settings: Settings, registry: SkillRegistry):
 def build_assistant(settings: Settings, text_mode: bool = False) -> Assistant:
     notices = ServiceNotices(settings.notices.spoken, settings.notices.usage_warning)
     registry = register_builtin_skills(SkillRegistry())
-    context_provider = build_knowledge(settings, registry)
+    access = build_files(settings, registry)
+    context_provider = build_knowledge(settings, registry, access)
     ears, mouth = build_channels(settings, text_mode, notices,
                                  build_vocabulary(settings, context_provider))
 

@@ -100,6 +100,19 @@ class KnowledgeConfig:
 
 
 @dataclass(frozen=True)
+class FilesConfig:
+    enabled: bool = True
+    # Echo can list / find / read / act on files ONLY inside these folders (missing ones skipped).
+    allowed_folders: tuple[str, ...] = ("~/Downloads", "~/Documents", "~/OneDrive/Documents",
+                                        "~/OneDrive/Desktop", "~/Desktop")
+    index_in_place: bool = True       # (A) also index readable docs there, no copies made
+    index_on_start: bool = True       # refresh that index in the background at startup
+    reindex_minutes: float = 10.0     # ...and again every N minutes while Echo runs (0 = off)
+    private_words: tuple[str, ...] = ()  # extra words that mark a file private, e.g. your name
+    max_read_chars: int = 4000
+
+
+@dataclass(frozen=True)
 class MemoryConfig:
     save_conversations: bool = True  # summaries go into the local knowledge index
     min_user_turns: int = 2          # shorter sessions are not kept
@@ -116,6 +129,7 @@ class Settings:
     notices: NoticesConfig = field(default_factory=NoticesConfig)
     knowledge: KnowledgeConfig = field(default_factory=KnowledgeConfig)
     memory: MemoryConfig = field(default_factory=MemoryConfig)
+    files: FilesConfig = field(default_factory=FilesConfig)
 
 
 def resolve_path(value: str) -> Path:
@@ -132,7 +146,8 @@ def _build(cls: type, section: str, data: dict[str, Any]) -> Any:
         raise ConfigError(f"Unknown setting(s) in [{section}]: {', '.join(sorted(unknown))}")
     if "system_prompt" in values:
         values = {**values, "system_prompt": values["system_prompt"].strip()}
-    for key in ("fallback_models", "providers", "vocabulary", "exclude"):
+    for key in ("fallback_models", "providers", "vocabulary", "exclude", "allowed_folders",
+                "private_words"):
         if key in values:
             values = {**values, key: tuple(values[key])}
     if cls is BrainConfig and isinstance(values.get("backup"), dict):
@@ -164,4 +179,5 @@ def load_settings(path: str | Path | None = None) -> Settings:
         notices=_build(NoticesConfig, "notices", data),
         knowledge=_build(KnowledgeConfig, "knowledge", data),
         memory=_build(MemoryConfig, "memory", data),
+        files=_build(FilesConfig, "files", data),
     )

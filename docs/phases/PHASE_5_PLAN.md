@@ -1,6 +1,14 @@
 # Phase 5 — The desktop agent (v1.0)
 
-Status: **Planned** · Written: 2026-12-07 · Previous: [Phase 4](PHASE_4_PLAN.md) (v0.5, release pending the voice check)
+Status: **In progress (5.1 done)** · Written: 2026-12-06 · Previous: [Phase 4](PHASE_4_PLAN.md) (v0.5, release pending the voice check)
+
+## Decisions (2026-12-06)
+| Topic | Decision |
+|---|---|
+| Default autonomy | **`ask_risky`**: safe steps run on their own, risky ones ask |
+| Screenshots | **Allowed as a fallback**: sent to a cloud vision model only when a window's text isn't enough. Never for private windows (below) |
+| Trusted apps | **Notepad, File Explorer, Word, Chrome** (`[agent].trusted_apps`, used by `trusted_apps` mode) |
+| v0.5 voice check | **After Phase 5** |
 
 ## Goal
 You give Echo a **goal** instead of a single command, and it carries it out across apps by looking at the screen, clicking, typing and checking its own work. **It stops and asks before anything risky.**
@@ -45,12 +53,13 @@ Today Echo runs **one skill per request**. Phase 5 adds **multi-step tasks**, in
    - `ask_each_step`: confirm every action (learning mode).
    - `ask_risky` (proposed default): safe steps run, risky ones ask.
    - `trusted_apps`: no questions inside apps you allow-list, and still asks outside them.
-5. **Visible and reversible:** Echo says what it's about to do, keeps a step-by-step log (plus screenshots, locally, deleted after 7 days), and deletes still go to the Recycle Bin.
+5. **Secrets stay hidden:** API keys, tokens and `password=` values read from the screen are replaced by `[hidden]` before the model sees them. Windows that look private are **never screenshotted**: `.env` files, password managers, banking or checkout pages, private documents (the Phase 3 file rules), and any window where a secret was hidden.
+6. **Visible and reversible:** Echo says what it's about to do, keeps a step-by-step log (plus screenshots, locally, deleted after 7 days), and deletes still go to the Recycle Bin.
 
 ## Milestones
 | # | Deliverable | Done when |
 |---|---|---|
-| 5.1 | **Perception:** read the active window's UI tree into a compact, numbered list ("[7] button 'Save'", "[12] text field 'File name'"), plus the screenshot fallback | Correct elements listed for Notepad, File Explorer, Word, Chrome and Settings |
+| 5.1 ✅ | **Perception:** read the active window's UI tree into a compact, numbered list ("[7] button 'Save'", "[12] text field 'File name'"), plus the screenshot fallback | Correct elements listed for Notepad, File Explorer, Word, Chrome and Settings |
 | 5.2 | **Action primitives:** click, type, keys, scroll and focus by element number. Password fields blocked. Every action audited | Unit tests with a fake UI. Live in Notepad: type and save a file |
 | 5.3 | **Agent loop:** plan → observe → act → verify, with budgets, retry/replan, and "Echo, stop" and the hotkey wired in | Completes a 3-step Notepad task. Stops within 1 s on the hotkey |
 | 5.4 | **Safety layer:** risky-action detection, blocked contexts, autonomy levels, screen-text-as-data, step log | Red-team tests: a page that says "ignore instructions", password fields, a buy button. All refused or asked |
@@ -72,8 +81,19 @@ Today Echo runs **one skill per request**. Phase 5 adds **multi-step tasks**, in
 | Wrong click with real consequences | Verify after every action. Risky actions always confirmed. Step budget. Instant stop |
 | Prompt injection from web pages or documents | Screen text marked as data. Risky actions need your yes regardless of what the page says |
 
-## Decisions needed from the user before 5.1
-1. **Default autonomy:** `ask_risky` (proposed), `ask_each_step` while you get used to it, or `trusted_apps`.
-2. **Screenshots in the cloud:** allow a screenshot to be sent to a vision model when the UI tree isn't enough, or **UI tree only** (more private, works for most apps).
-3. **Trusted apps** (only for `trusted_apps`): e.g. Notepad, File Explorer, Word, Chrome.
-4. **The v0.5 voice check first, or after?** Phase 5 relies on "Echo, stop" and Ctrl+Alt+E, which are built but not yet tried by voice.
+## 5.1 results (perception)
+`python -m echo.agent screen` shows what Echo sees in the window you switch to.
+
+| Window | Items | Time | Size for the model |
+|---|---|---|---|
+| Notepad | 30 | 0.5 s | ~220 tokens |
+| File Explorer (folder of 14 files) | 68 | 0.4–0.9 s | ~520 tokens |
+| Settings | 43 | 0.1–0.2 s | ~400 tokens |
+| Chrome (example.com) | 23 | 0.3 s | ~280 tokens |
+| Word (blank, start-up dialog open) | 80 of 85 | — | ~700 tokens |
+
+- Only visible things you can use or read are kept. Scroll-bar parts and the cells inside a list row are folded away (Explorer: 5,152 raw elements → the files and buttons). Over 80 items, greyed-out items go first, then plain text.
+- Windows' built-in apps report the real app (`systemsettings`, not the frame host).
+- Real screen pixels are used everywhere (this PC runs at 150 % scaling), so screenshots and later clicks line up.
+- A read that fails while an app is redrawing is retried once.
+- **Found while testing:** a test screenshot of VS Code showed the open `.env` file with API keys. It stayed on this PC and was deleted. Safety rule 5 (hide secrets, never screenshot private windows) was added and tested because of it.

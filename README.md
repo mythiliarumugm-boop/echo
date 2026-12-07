@@ -2,7 +2,7 @@
 
 A voice-first AI assistant for Windows. You talk, Echo listens, thinks with a cloud LLM (with offline fallbacks), acts through skills, remembers what matters to you, and answers out loud. The long-term goal is an assistant that can safely operate your desktop on its own.
 
-> **Status: v0.3.0, personal knowledge and clear hearing.** See the [roadmap](docs/PRODUCT_PLAN.md#8-roadmap). Next is Phase 3: file access and doing things on the PC.
+> **Status: v0.4.0, doing things on the PC.** Echo now works with your files where they are and controls your PC, asking first before anything that changes or could lose data. See the [roadmap](docs/PRODUCT_PLAN.md#8-roadmap).
 
 ## What Echo can do
 
@@ -13,12 +13,19 @@ A voice-first AI assistant for Windows. You talk, Echo listens, thinks with a cl
 | "Remember that my sister Priya's birthday is on 3 June" | Saves a personal fact locally (passwords and card numbers are refused) |
 | "When is Priya's birthday?" · "What do you know about me?" · "Forget the parking thing" | Recalls, lists, or deletes (after asking you) |
 | "What did we talk about yesterday?" | Recalls summaries of past conversations |
-| "How much notice does my lease need?" | Answers from documents you indexed, naming the source |
+| "What does my HW3 ask me to write?" · "Summarise my calculus cheat sheet" | Answers from your own documents in Downloads / Documents / Desktop, naming the source |
+| "What's new in my Downloads?" · "Find my percolation files" · "Open HW3" | Lists, finds and opens files in your allowed folders |
+| "Delete my old drafts" · "Move these to Documents" · "Rename it to notes" | **Reads the exact files back and asks "yes?"** first. Deletes go to the Recycle Bin, and nothing is overwritten |
+| "Any duplicate files in Downloads?" | Finds identical copies and counts them by type (read-only) |
+| "Turn the volume down" · "Next song" · "Brightness to 60" | Volume, media and brightness |
+| "Open VS Code" · "Switch to Chrome" · "Show the desktop" · "Take a screenshot" | Apps and windows |
+| "Close Word" · "Lock my computer" · "Go to sleep" | **Asks first** |
 
 Echo also:
 - **keeps listening** if you pause mid-sentence ("call Arjun and…").
 - **tells you out loud** when a free quota or rate limit is hit, and switches to a backup.
 - **keeps working offline**, with simpler answers from local Whisper and the offline brain.
+- **notices new files**: re-indexes at startup and every 10 minutes while running, or when you say "refresh my files".
 
 ## Quick start
 
@@ -45,10 +52,11 @@ Without keys, Echo still runs. It uses local Whisper (offline) for hearing and o
 
 ```powershell
 .\.venv\Scripts\python.exe -m echo --list-devices                # pick a microphone ([audio].input_device)
-.\.venv\Scripts\python.exe -m echo.knowledge ingest              # index documents in [knowledge].folder
+.\.venv\Scripts\python.exe -m echo.knowledge ingest              # index documents in your allowed folders now
 .\.venv\Scripts\python.exe -m echo.knowledge search "notice period"
 .\.venv\Scripts\python.exe -m echo.evals.stt record              # record the 30-phrase speech test
 .\.venv\Scripts\python.exe -m echo.evals.stt score               # word error rate per engine
+.\.venv\Scripts\python.exe -m echo.evals.rag                     # questions about your own documents
 ```
 
 Settings live in [config/settings.toml](config/settings.toml), and every option is commented. Useful ones:
@@ -57,11 +65,14 @@ Settings live in [config/settings.toml](config/settings.toml), and every option 
 - `[stt].learn_names_from_facts`: opt-in name hints.
 - `[notices].spoken`: turn the spoken rate-limit notices on or off.
 - `[memory].save_conversations`: turn past-conversation memory on or off.
+- `[files].allowed_folders` / `[files].private_words`: what Echo may see, and extra words that mark a file private.
+- `[system].enabled`: turn PC controls on or off.
 
 ## Privacy, in short
 - **Stays on your PC:** saved facts, conversation summaries and the document index (`data/echo.db`), your eval recordings (`data/eval/`) and the log (`logs/`). All of it is git-ignored.
 - **Sent to the cloud:** your voice recordings, to Groq for speech recognition (or nothing, if local Whisper is used). Your question plus the **few relevant passages** of your facts, documents or past conversations, to the language model. Free models may log prompts, so don't index highly sensitive files.
-- **Echo can't browse your PC.** It only knows documents you index and facts you tell it. File access is planned for Phase 3, limited to folders you allow.
+- **Echo only sees the folders you allow** (Downloads, Documents, Desktop, Screenshots by default). The Echo project folder and **private files are always hidden**: IDs, visa, transcripts, medical, finance and resumes, detected by file name and by filled-in fields like "Date of birth: …". They're never read or indexed, and Echo tells you when a file is private.
+- **Nothing changes without a yes.** Deleting, moving and renaming files, closing apps, locking and sleeping all ask you first. Deletes go to the Recycle Bin, and every action is written to the log.
 
 ## Repository layout
 
@@ -77,7 +88,9 @@ echo/
 │   ├── speech/             Silero VAD recorder · stt/ (Groq, local Whisper, Google) · tts/ · mic test
 │   ├── channels/           voice and console input/output (incl. "keep listening" logic)
 │   ├── knowledge/          local index: loaders · chunker · store · retriever · facts · episodes
-│   ├── evals/              speech-recognition test on your own voice
+│   ├── files/              the file-access gate (allowed folders, private-file rules) · duplicates
+│   ├── system/             PC controls (volume, brightness, apps, windows, lock, sleep)
+│   ├── evals/              speech test on your voice · questions about your own documents
 │   └── agent/              (future) autonomous desktop agent; design notes only
 ├── config/settings.toml    behaviour settings (secrets go in .env)
 ├── tests/                  run without mic, speakers or network

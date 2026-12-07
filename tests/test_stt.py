@@ -192,8 +192,10 @@ def test_local_whisper_loads_lazily_and_load_failure_is_a_service_error(tmp_path
     def boom(*a, **k):
         raise RuntimeError("mkl_malloc: failed to allocate memory")
 
-    import faster_whisper
-    monkeypatch.setattr(faster_whisper, "WhisperModel", boom)
+    import sys
+
+    # A stand-in module: CI doesn't install the optional faster-whisper package.
+    monkeypatch.setitem(sys.modules, "faster_whisper", SimpleNamespace(WhisperModel=boom))
     with pytest.raises(SpeechServiceError):       # fallback chain moves on to the next engine
         stt.transcribe(CLIP)
 

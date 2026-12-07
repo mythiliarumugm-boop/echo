@@ -8,6 +8,9 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - Any installed app (Phase 4.2): `open_installed_app` opens any of the ~130 Start-menu apps, desktop or Store (WhatsApp, Zoom, Outlook, Teams…), via Windows' `Get-StartApps`. Uninstallers are never matched.
 - Music: `play_music` opens Spotify (default), YouTube or YouTube Music searching for a song, artist or playlist. Media keys then control playback.
 - Quick notes: `take_note` / `read_notes`. Notes are saved to `Documents\Echo Notes` (OneDrive if present), which is indexed, so Echo can answer from them.
+- Wake word and hotkey (Phase 4.3, `[listen]`, default mode `both`). Echo answers sentences that start with "Echo, …" (also "Hey/OK Echo" and common mishearings like "Eko"). A follow-up within 8 s of a reply needs no wake word, and "Echo" alone gets "Yes?". Background talk is ignored.
+- **Ctrl+Alt+E**: push-to-talk (the next sentence needs no wake word) **and stop Echo mid-sentence**. A short beep confirms. If another app owns the key, Echo picks a free backup and says which.
+- New default voice engine `sapi`: the same Windows voices, but it can be interrupted. `pyttsx3` remains as a fallback.
 
 ### Changed
 - The language model is offered only the tools that fit each request: the closest ~10 by meaning, a few always-on tools, and the tools from the last turn. Request size dropped from ~3,100 to ~1,360 tokens (about twice as many questions per minute on Groq's free tier). The needed tool was kept in 36/36 offline cases, with 14/15 live tool choices.

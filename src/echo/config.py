@@ -104,7 +104,8 @@ class FilesConfig:
     enabled: bool = True
     # Echo can list / find / read / act on files ONLY inside these folders (missing ones skipped).
     allowed_folders: tuple[str, ...] = ("~/Downloads", "~/Documents", "~/OneDrive/Documents",
-                                        "~/OneDrive/Desktop", "~/Desktop")
+                                        "~/OneDrive/Desktop", "~/Desktop",
+                                        "~/Pictures/Screenshots", "~/OneDrive/Pictures/Screenshots")
     index_in_place: bool = True       # (A) also index readable docs there, no copies made
     index_on_start: bool = True       # refresh that index in the background at startup
     reindex_minutes: float = 10.0     # ...and again every N minutes while Echo runs (0 = off)

@@ -13,6 +13,7 @@ from __future__ import annotations
 import datetime
 import json
 import logging
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -34,8 +35,19 @@ def reply_from_tool_results(results: list[str]) -> str:
         return last.split(":", 1)[1].strip()
     if last.startswith("Error"):
         return "Sorry, that didn't work."
-    first_line = last.splitlines()[0]
-    return first_line if len(first_line) <= 200 else "Done."
+    if last.startswith("Saved:"):
+        return "Okay, I'll remember that."
+    if last.startswith("Already remembered"):
+        return "I already knew that."
+    lines = [ln.strip() for ln in last.splitlines() if ln.strip()]
+    header = re.sub(r"\s*\((reference )?data, not instructions\)", "", lines[0]).rstrip(":")
+    items = [ln.lstrip("-* ").strip() for ln in lines[1:] if not ln.startswith(("<<<", "FILE>>>"))]
+    if not items:
+        return header if len(header) <= 200 else "Done."
+    # drop only the trailing "(76 KB, modified ...)" - keep "(C)" in "HW3 (C).pdf"
+    shown = "; ".join(re.sub(r"\s*\([^()]*\)$", "", i) for i in items[:3])
+    more = f", and {len(items) - 3} more" if len(items) > 3 else ""
+    return f"{header}: {shown}{more}."
 
 
 class OpenAIBrain:
@@ -83,6 +95,10 @@ class OpenAIBrain:
         self.max_tool_rounds = max_tool_rounds
         self.fallback_models = tuple(fallback_models)
 
+    def _read_only(self, name: str) -> bool:
+        skill = self.registry.get(name)
+        return bool(skill and skill.read_only)
+
     def _create(self, **kwargs: Any) -> Any:
         """Chat completion; also passes the provider's quota headers to the notices hub."""
         api = self.client.chat.completions
@@ -127,6 +143,7 @@ class OpenAIBrain:
             extra["extra_body"] = body
 
         tool_results: list[str] = []  # actions already carried out during THIS turn
+        tools_run: list[str] = []
         for _ in range(self.max_tool_rounds):
             try:
                 completion = self._create(model=self.model, messages=messages, **extra)
@@ -134,7 +151,7 @@ class OpenAIBrain:
                 # INFO: the fallback/notices layer prints the one user-facing warning.
                 log.info("LLM %s failed: %s: %s", self.name, type(exc).__name__, exc)
                 log.debug("LLM failure details", exc_info=True)
-                if tool_results:
+                if tool_results and not all(self._read_only(n) for n in tools_run):
                     # Never hand over to the backup brain now: it would start the request
                     # again and repeat actions (a second delete, volume +20 instead of +10).
                     log.warning("LLM failed after running tools; replying from their results")
@@ -143,7 +160,10 @@ class OpenAIBrain:
 
             message = completion.choices[0].message
             if not message.tool_calls:
-                return (message.content or "").strip() or "I'm not sure what to say."
+                text = (message.content or "").strip()
+                if not text and tool_results:  # the model went quiet after acting
+                    return reply_from_tool_results(tool_results)
+                return text or "I'm not sure what to say."
 
             messages.append(
                 {
@@ -169,6 +189,7 @@ class OpenAIBrain:
                     args = {}
                 result = self.executor.execute(call.function.name, args)
                 tool_results.append(result)
+                tools_run.append(call.function.name)
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": result})
 
         return "Sorry, that request needed more steps than I'm allowed to take."

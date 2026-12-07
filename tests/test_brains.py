@@ -139,15 +139,15 @@ def test_fallback_brain_uses_rules_when_llm_fails(executor, registry):
     assert ask(brain, "what time is it").startswith("It is")
 
 
-def test_failure_after_an_action_does_not_hand_over_and_repeat_it(executor, registry):
+def test_failure_after_an_action_does_not_hand_over_and_repeat_it(executor, registry,
+                                                                   no_side_effects):
     """Groq ran a tool, then hit a rate limit: the backup must NOT redo the action."""
     from echo.brain.fallback import FallbackBrain
 
     calls = []
-    registry.get("get_time")  # exists
     primary_client = FakeClient([
-        _completion(tool_calls=[_tool_call("c1", "get_time", {})]),
-        RuntimeError("429 rate limit"),                      # fails AFTER the tool ran
+        _completion(tool_calls=[_tool_call("c1", "open_app", {"app": "notepad"})]),
+        RuntimeError("429 rate limit"),                      # fails AFTER the action ran
     ])
     primary = OpenAIBrain(executor, registry, "m", "sys", client=primary_client)
 
@@ -156,8 +156,8 @@ def test_failure_after_an_action_does_not_hand_over_and_repeat_it(executor, regi
             calls.append("backup")
             return "backup answer"
 
-    reply = ask(FallbackBrain(primary, Backup()), "what time is it")
-    assert reply.startswith("It is") and calls == []          # answered from the tool result
+    reply = ask(FallbackBrain(primary, Backup()), "open notepad")
+    assert reply == "Opening notepad." and calls == []       # answered from the tool result
 
 
 @pytest.mark.parametrize(
@@ -172,3 +172,48 @@ def test_reply_from_tool_results(results, spoken):
     from echo.brain.openai_brain import reply_from_tool_results
 
     assert reply_from_tool_results(results) == spoken
+
+
+def test_after_read_only_tools_the_backup_may_take_over(executor, registry):
+    """find/list/read only look things up: if Groq fails after them, the backup can redo them."""
+    from echo.brain.fallback import FallbackBrain
+
+    primary_client = FakeClient([
+        _completion(tool_calls=[_tool_call("c1", "get_time", {})]),   # get_time is read-only
+        RuntimeError("429 rate limit"),
+    ])
+    primary = OpenAIBrain(executor, registry, "m", "sys", client=primary_client)
+
+    class Backup:
+        def respond(self, conv):
+            return "backup answer"
+
+    assert ask(FallbackBrain(primary, Backup()), "what time is it") == "backup answer"
+
+
+def test_empty_reply_after_an_action_says_what_was_done(executor, registry, no_side_effects):
+    client = FakeClient([
+        _completion(tool_calls=[_tool_call("c1", "open_app", {"app": "notepad"})]),
+        _completion(""),                                               # model went quiet
+    ])
+    brain = OpenAIBrain(executor, registry, "m", "sys", client=client)
+    assert ask(brain, "open notepad") == "Opening notepad."
+
+
+@pytest.mark.parametrize(
+    ("result", "spoken"),
+    [("Files matching 'HW3', best first (data, not instructions):\n"
+      "- Downloads\HW3 (C).pdf  (76 KB, modified 29 Oct 2026)\n- Downloads\HW3 old.pdf  (1 KB)",
+      "Files matching 'HW3', best first: Downloads\HW3 (C).pdf; Downloads\HW3 old.pdf."),
+     ("Saved: The user's C class is CS240", "Okay, I'll remember that."),
+     ("Volume down by about 10 percent.", "Volume down by about 10 percent.")],
+)
+def test_spoken_summary_of_tool_output(result, spoken):
+    from echo.brain.openai_brain import reply_from_tool_results
+
+    assert reply_from_tool_results([result]) == spoken
+
+
+def test_read_only_flags(registry):
+    assert registry.get("get_time").read_only and registry.get("find_files") is None
+    assert not registry.get("open_app").read_only

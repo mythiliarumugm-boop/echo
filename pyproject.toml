@@ -26,6 +26,7 @@ ocr = ["pypdfium2>=4", "winrt-runtime>=2", "winrt-Windows.Media.Ocr>=2",
        "winrt-Windows.Graphics.Imaging>=2", "winrt-Windows.Storage.Streams>=2",
        "winrt-Windows.Foundation>=2", "winrt-Windows.Foundation.Collections>=2",
        "winrt-Windows.Globalization>=2"]
+google = ["google-api-python-client>=2", "google-auth-oauthlib>=1", "google-auth>=2"]
 dev = ["pytest>=8", "ruff>=0.5"]
 
 [project.scripts]

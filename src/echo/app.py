@@ -333,6 +333,41 @@ def notes_folder(settings: Settings) -> Path:
     return docs / "Echo Notes"
 
 
+def connect_accounts(settings: Settings) -> dict:
+    """Whichever calendar/email accounts are available: classic Outlook, Google."""
+    cfg = settings.accounts
+    accounts: dict = {}
+    if cfg.outlook and os.name == "nt":
+        try:
+            from echo.accounts.outlook import OutlookAccount
+
+            accounts["outlook"] = OutlookAccount()
+        except Exception as exc:
+            log.info("Outlook not available: %s", exc)
+    if cfg.google:
+        try:
+            from echo.accounts.google import GoogleAccount
+
+            google = GoogleAccount.from_token(resolve_path(cfg.folder) / "google_token.json")
+            if google is not None:
+                accounts["google"] = google
+        except ImportError:
+            log.info("Google: pip install -e .[google], then python -m echo.accounts connect "
+                     "google")
+        except Exception as exc:
+            log.warning("Google account not available: %s", exc)
+    return accounts
+
+
+def register_accounts(settings: Settings, registry: SkillRegistry) -> None:
+    from echo.skills.account_skills import register_account_skills
+
+    accounts = connect_accounts(settings)
+    if accounts:
+        log.info("calendar/email accounts: %s", ", ".join(accounts))
+    register_account_skills(registry, accounts)
+
+
 def register_media_notes(settings: Settings, registry: SkillRegistry) -> None:
     """Any Start-menu app, Spotify / YouTube music, quick notes (Phase 4.2)."""
     from echo.skills.media_notes_skills import register_media_notes_skills
@@ -497,6 +532,7 @@ def build_assistant(settings: Settings, text_mode: bool = False) -> Assistant:
 
         register_system_skills(registry, WindowsSystem())
     register_media_notes(settings, registry)
+    register_accounts(settings, registry)
     context_provider = build_knowledge(settings, registry, access)
     ears, mouth = build_channels(settings, text_mode, notices,
                                  build_vocabulary(settings, context_provider))

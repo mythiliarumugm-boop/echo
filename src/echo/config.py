@@ -116,6 +116,13 @@ class FilesConfig:
 
 
 @dataclass(frozen=True)
+class AccountsConfig:
+    outlook: bool = True   # classic Outlook desktop app, if installed and signed in
+    google: bool = True    # after: python -m echo.accounts connect google
+    folder: str = "data/accounts"  # Google sign-in files (git-ignored)
+
+
+@dataclass(frozen=True)
 class ListenConfig:
     mode: str = "both"  # always | wake_word | hotkey | both
     wake_words: tuple[str, ...] = ("hey echo", "hi echo", "ok echo", "okay echo", "echo",
@@ -149,6 +156,7 @@ class Settings:
     files: FilesConfig = field(default_factory=FilesConfig)
     system: SystemConfig = field(default_factory=SystemConfig)
     listen: ListenConfig = field(default_factory=ListenConfig)
+    accounts: AccountsConfig = field(default_factory=AccountsConfig)
 
 
 def resolve_path(value: str) -> Path:
@@ -201,4 +209,5 @@ def load_settings(path: str | Path | None = None) -> Settings:
         files=_build(FilesConfig, "files", data),
         system=_build(SystemConfig, "system", data),
         listen=_build(ListenConfig, "listen", data),
+        accounts=_build(AccountsConfig, "accounts", data),
     )

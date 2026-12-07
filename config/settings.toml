@@ -187,3 +187,20 @@ outlook_accounts = []  # only these addresses; empty = all. Tip: put them in .en
                        # ECHO_OUTLOOK_ACCOUNTS=you@school.edu (kept out of git)
 google = true       # after a one-time sign-in: python -m echo.accounts connect google
 folder = "data/accounts"   # Google sign-in files live here (git-ignored)
+
+[agent]
+# Phase 5: Echo carries out multi-step tasks on your screen (clicking, typing, checking).
+# Sending, submitting, deleting, buying and closing unsaved work ALWAYS ask first.
+# Password fields, payment pages, installs and security settings are never touched.
+#   "ask_each_step" - confirm every action
+#   "ask_risky"     - safe steps run on their own, risky ones ask
+#   "trusted_apps"  - fewer questions inside the apps below (the "ALWAYS ask" list above
+#                     still asks, in every app)
+autonomy = "ask_risky"
+trusted_apps = ["notepad", "explorer", "winword", "chrome"]
+# Echo reads windows as text (button names, fields). Only when a window describes too
+# little of itself is a screenshot sent to a cloud vision model.
+cloud_screenshots = true
+max_steps = 15
+max_seconds = 180
+keep_screenshots_days = 7      # agent screenshots stay on this PC (data/agent/screens)

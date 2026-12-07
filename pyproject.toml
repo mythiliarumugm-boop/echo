@@ -27,6 +27,8 @@ ocr = ["pypdfium2>=4", "winrt-runtime>=2", "winrt-Windows.Media.Ocr>=2",
        "winrt-Windows.Foundation>=2", "winrt-Windows.Foundation.Collections>=2",
        "winrt-Windows.Globalization>=2"]
 google = ["google-api-python-client>=2", "google-auth-oauthlib>=1", "google-auth>=2"]
+# Phase 5 desktop agent: reading windows (UI Automation) and screenshots.
+agent = ["comtypes>=1.2", "pillow>=10"]
 dev = ["pytest>=8", "ruff>=0.5"]
 
 [project.scripts]

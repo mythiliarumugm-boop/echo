@@ -1,12 +1,12 @@
-# `echo.agent` — autonomous desktop agent (planned, Phase 5)
+# `echo.agent` — autonomous desktop agent (Phase 5, in progress)
 
-Nothing here runs yet. This folder exists so the boundaries are fixed before anyone writes code.
+Plan: [docs/phases/PHASE_5_PLAN.md](../../../docs/phases/PHASE_5_PLAN.md). Try it: `python -m echo.agent screen`.
 
 ## Planned modules
 
 | Module | Responsibility |
 |---|---|
-| `perception.py` | Capture the screen (screenshot + accessibility tree) and describe it for the model |
+| `perception.py` ✅ | Read the active window (UI Automation) into a numbered list for the model; hide secrets; screenshot fallback (never for private windows) |
 | `planner.py` | Turn a goal ("file my receipts from Downloads into the Expenses folder") into steps |
 | `loop.py` | Observe → plan → act → verify, with a hard step budget and a stop/kill word |
 | `skills/` | Screen-control skills (`click`, `type_text`, `press_keys`, `focus_window`) registered in the normal `SkillRegistry` |
@@ -16,4 +16,5 @@ Nothing here runs yet. This folder exists so the boundaries are fixed before any
 1. **Never touch the OS directly.** Every action goes through `ToolExecutor`, so `PermissionPolicy` and the audit log apply.
 2. **Screen-control skills default to `Risk.CONFIRM`.** They only drop to `SAFE` for an allow-list the user approves.
 3. **The user can always interrupt.** Saying "Echo, stop" or pressing the hotkey ends the loop at once.
-4. **Step budget.** Each task has a maximum number of actions, and going over it ends the task and reports back.
+4. **Secrets and private windows.** Screen text goes through `redact()`; `Screen.private` windows are never screenshotted.
+5. **Step budget.** Each task has a maximum number of actions, and going over it ends the task and reports back.

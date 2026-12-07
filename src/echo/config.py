@@ -116,6 +116,15 @@ class FilesConfig:
 
 
 @dataclass(frozen=True)
+class ListenConfig:
+    mode: str = "both"  # always | wake_word | hotkey | both
+    wake_words: tuple[str, ...] = ("hey echo", "hi echo", "ok echo", "okay echo", "echo",
+                                   "eko", "ekko", "ecko", "eco")
+    follow_up_seconds: float = 8.0  # after a reply, no wake word needed for this long
+    hotkey: str = "ctrl+alt+e"  # push-to-talk, and stop Echo mid-sentence ("E" for Echo)
+
+
+@dataclass(frozen=True)
 class SystemConfig:
     enabled: bool = True  # volume, media, brightness, apps, windows, lock, sleep
 
@@ -139,6 +148,7 @@ class Settings:
     memory: MemoryConfig = field(default_factory=MemoryConfig)
     files: FilesConfig = field(default_factory=FilesConfig)
     system: SystemConfig = field(default_factory=SystemConfig)
+    listen: ListenConfig = field(default_factory=ListenConfig)
 
 
 def resolve_path(value: str) -> Path:
@@ -156,7 +166,7 @@ def _build(cls: type, section: str, data: dict[str, Any]) -> Any:
     if "system_prompt" in values:
         values = {**values, "system_prompt": values["system_prompt"].strip()}
     for key in ("fallback_models", "providers", "vocabulary", "exclude", "allowed_folders",
-                "private_words"):
+                "private_words", "wake_words"):
         if key in values:
             values = {**values, key: tuple(values[key])}
     if cls is BrainConfig and isinstance(values.get("backup"), dict):
@@ -190,4 +200,5 @@ def load_settings(path: str | Path | None = None) -> Settings:
         memory=_build(MemoryConfig, "memory", data),
         files=_build(FilesConfig, "files", data),
         system=_build(SystemConfig, "system", data),
+        listen=_build(ListenConfig, "listen", data),
     )

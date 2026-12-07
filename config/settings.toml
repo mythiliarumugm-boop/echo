@@ -85,6 +85,10 @@ Recycle Bin. For duplicate files, call find_duplicate_files and give the counts 
 type; never delete copies unless the user asks.
 You cannot download anything from the internet (songs, videos, files). Say so
 plainly and offer to open a Google search instead - never claim you downloaded it.
+Apps: open_app for common apps, open_installed_app for any other installed app.
+Music: play_music opens Spotify (default), YouTube or YouTube Music with a search;
+then media play/next control playback. Notes: "take a note ..." -> take_note;
+"what are my notes" -> read_notes.
 PC controls: volume, media, brightness, open/switch/close apps, show desktop,
 screenshot, lock and sleep. Call the tool directly - for lock, sleep and closing
 apps the tool itself asks the user to confirm.
@@ -154,6 +158,7 @@ index_in_place = true    # also index readable documents there (no copies), so E
 index_on_start = true    # refresh that index in the background each time Echo starts
 reindex_minutes = 10     # ...and every 10 minutes while Echo runs, so new files are picked up
 private_words = []       # extra words that mark a file private, e.g. ["YourName"]
+notes_folder = ""        # quick notes; "" = Documents\Echo Notes (OneDrive if you have it)
 
 [system]
 # PC controls: volume, media keys, brightness, open/switch/close apps, show desktop,

@@ -56,13 +56,34 @@ def register_file_skills(registry: SkillRegistry, access: FileAccess) -> SkillRe
         os.startfile(path)  # type: ignore[attr-defined]  # Windows: opens with the default app
         return f"Opened {path.name}."
 
+    def find_duplicate_files(folder: str | None = None) -> str:
+        from echo.files.duplicates import describe, find_duplicates
+
+        if folder:
+            folders = access.resolve_folders(folder)
+            entries = [e for e in access.all_files()
+                       if any(e.path.is_relative_to(f) for f in folders)]
+            where = ", ".join(access.label(f) for f in folders)
+        else:
+            entries, where = access.all_files(), roots
+        return describe(find_duplicates(entries), where)
+
     for skill in (
+        Skill("find_duplicate_files",
+              "Find duplicate files (identical content, whatever their names) in the user's "
+              "folders and count them by type (PDFs, Word documents, videos...). Read-only: "
+              "to remove copies, use delete_files with exact paths afterwards.",
+              guarded(find_duplicate_files),
+              _schema({"folder": {"type": ["string", "null"],
+                                  "description": "optional: only this folder, e.g. Downloads"}},
+                      [])),
         Skill("list_folder",
               f"List the most recent files and folders in one of the user's folders ({roots}), "
               "or a sub-folder of them. Private-looking files are hidden.",
               guarded(list_folder),
               _schema({"folder": {"type": "string",
-                                  "description": "Downloads, Documents, Desktop or a sub-folder"},
+                                  "description": "Downloads, Documents, Desktop, "
+                                                 "Screenshots or a sub-folder"},
                        "limit": {"type": ["integer", "null"],
                                  "description": "how many items (max 50)"}},
                       ["folder"])),

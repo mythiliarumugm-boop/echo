@@ -182,3 +182,33 @@ def test_build_stt_nothing_available(monkeypatch):
 def test_unknown_provider():
     with pytest.raises(ConfigError):
         build_stt_engine("siri", settings())
+
+
+def test_local_whisper_loads_lazily_and_load_failure_is_a_service_error(tmp_path, monkeypatch):
+    (tmp_path / "model.bin").write_bytes(b"x")
+    stt = LocalWhisperSpeechToText(tmp_path)
+    assert stt.model is None                      # nothing loaded at startup
+
+    def boom(*a, **k):
+        raise RuntimeError("mkl_malloc: failed to allocate memory")
+
+    import faster_whisper
+    monkeypatch.setattr(faster_whisper, "WhisperModel", boom)
+    with pytest.raises(SpeechServiceError):       # fallback chain moves on to the next engine
+        stt.transcribe(CLIP)
+
+
+def test_a_broken_engine_never_stops_startup(monkeypatch):
+    import echo.app as app
+
+    real = app.build_stt_engine
+
+    def flaky(name, *a, **k):
+        if name == "local":
+            raise RuntimeError("mkl_malloc: failed to allocate memory")
+        return real(name, *a, **k)
+
+    monkeypatch.setattr(app, "build_stt_engine", flaky)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    stt = build_stt(settings(providers=("groq", "local", "google")))
+    assert stt.names == ["google"]

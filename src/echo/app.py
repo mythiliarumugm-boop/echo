@@ -125,10 +125,17 @@ def build_stt(
 ) -> SpeechToText:
     from echo.speech.stt.fallback import FallbackSpeechToText
 
-    engines = [
-        (n, e) for n in settings.stt.providers
-        if (e := build_stt_engine(n, settings, notices, vocabulary))
-    ]
+    engines = []
+    for name in settings.stt.providers:
+        try:
+            engine = build_stt_engine(name, settings, notices, vocabulary)
+        except ConfigError:
+            raise
+        except Exception as exc:  # one broken engine must never stop Echo from starting
+            log.warning("STT %r skipped: %s", name, exc)
+            continue
+        if engine is not None:
+            engines.append((name, engine))
     if not engines:
         raise ConfigError("No speech-to-text engine is available. Check [stt].providers.")
     log.info("speech-to-text order: %s", " -> ".join(n for n, _ in engines))
@@ -309,7 +316,8 @@ def index_folders(settings: Settings, store, embedder, access=None, progress=Non
     )
 
 
-def start_background_indexing(settings: Settings, embedder, access) -> None:
+def start_background_indexing(settings: Settings, embedder, access,
+                              delay_seconds: float = 0.0) -> None:
     """Keep the in-place index fresh without blocking the conversation: once at startup,
     then every [files].reindex_minutes, so files added while Echo runs are picked up.
     Unchanged files cost only a stat() each, so a refresh takes seconds."""
@@ -319,6 +327,8 @@ def start_background_indexing(settings: Settings, embedder, access) -> None:
     def run() -> None:
         from echo.knowledge.store import KnowledgeStore
 
+        if delay_seconds:
+            _time.sleep(delay_seconds)  # let Echo start up first (memory, CPU)
         while True:
             try:
                 store = KnowledgeStore(resolve_path(settings.knowledge.db_path), embedder.name,
@@ -382,7 +392,9 @@ def build_knowledge(settings: Settings, registry: SkillRegistry, access=None):
     stats = store.stats()
     log.info("knowledge: %(files)d files, %(facts)d facts, %(chunks)d chunks", stats)
     if indexed and settings.files.index_on_start:
-        start_background_indexing(settings, embedder, access)
+        # Start 30 s after launch: reading big PDFs while the speech models load
+        # can exhaust RAM on a busy PC.
+        start_background_indexing(settings, embedder, access, delay_seconds=30)
     if access is not None:
         access.refresh_index = lambda: start_background_indexing(
             dataclasses.replace(settings, files=dataclasses.replace(settings.files,

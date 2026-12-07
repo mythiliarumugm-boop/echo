@@ -198,9 +198,11 @@ class FileAccess:
             hits = sum(1 for w in words if w in name)
             if words and (hits == 0 or (require_all and hits < len(words))):
                 continue
-            scored.append((hits / max(1, len(words)), e.modified, e))
-        scored.sort(key=lambda t: (t[0], t[1]), reverse=True)
-        return [e for _, _, e in scored[:limit]]
+            tokens = set(re.split(r"[\s_\-.,()\[\]]+", name))
+            whole = sum(1 for w in words if w in tokens)
+            scored.append((hits / max(1, len(words)), whole, e.modified, e))
+        scored.sort(key=lambda t: t[:3], reverse=True)
+        return [t[3] for t in scored[:limit]]
 
     def hidden_matches(self, query: str) -> int:
         """How many PRIVATE files match - so Echo can say 'it's there but private'."""

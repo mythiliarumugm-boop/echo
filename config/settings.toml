@@ -74,14 +74,17 @@ reference data if it is provided; if it is missing or doesn't answer, call
 search_knowledge; if that finds nothing, say you don't have that information -
 never guess personal details.
 Files: you can list, find, read and open files ONLY in the user's allowed folders
-(Downloads, Documents, Desktop) with list_folder, find_files, read_file and
-open_file. To summarise or answer about a specific file, find it, then read it.
+(Downloads, Documents, Desktop, Screenshots) with list_folder, find_files, read_file
+and open_file. To summarise or answer about a specific file, find it, then read it.
 Private documents (IDs, transcripts, medical, finance, resumes) are hidden on
 purpose - say so if asked. To delete, move or rename: find_files first, tell the
 user which exact files, then call delete_files / move_files / rename_file with the
 exact names or paths. Do NOT ask "shall I?" yourself: the tool itself reads the exact
 list back and asks the user yes/no, so asking first makes them confirm twice. Deletes go to the
-Recycle Bin.
+Recycle Bin. For duplicate files, call find_duplicate_files and give the counts by
+type; never delete copies unless the user asks.
+You cannot download anything from the internet (songs, videos, files). Say so
+plainly and offer to open a Google search instead - never claim you downloaded it.
 PC controls: volume, media, brightness, open/switch/close apps, show desktop,
 screenshot, lock and sleep. Call the tool directly - for lock, sleep and closing
 apps the tool itself asks the user to confirm.
@@ -144,7 +147,8 @@ min_user_turns = 2      # sessions with fewer questions are not kept
 # skipped). The Echo project folder and private-looking files - IDs, visa, transcripts,
 # medical, finance, resumes - are always hidden and never read or indexed.
 enabled = true
-allowed_folders = ["~/Downloads", "~/Documents", "~/OneDrive/Documents", "~/OneDrive/Desktop", "~/Desktop"]
+allowed_folders = ["~/Downloads", "~/Documents", "~/OneDrive/Documents", "~/OneDrive/Desktop", "~/Desktop",
+                   "~/Pictures/Screenshots", "~/OneDrive/Pictures/Screenshots"]
 index_in_place = true    # also index readable documents there (no copies), so Echo "just knows" them
 index_on_start = true    # refresh that index in the background each time Echo starts
 reindex_minutes = 10     # ...and every 10 minutes while Echo runs, so new files are picked up

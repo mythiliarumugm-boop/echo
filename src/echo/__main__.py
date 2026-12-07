@@ -40,6 +40,8 @@ def setup_logging(verbose: bool, log_file: str) -> None:
 
     console = logging.StreamHandler()
     console.setLevel(logging.DEBUG if verbose else logging.WARNING)
+    noisy = ("pypdf", "echo.knowledge.loaders")  # PDF-parser chatter: log file only
+    console.addFilter(lambda r: verbose or not r.name.startswith(noisy))
     console.setFormatter(fmt)
     root.addHandler(console)
 
@@ -56,7 +58,7 @@ def setup_logging(verbose: bool, log_file: str) -> None:
         root.addHandler(file_handler)
 
     if not verbose:  # one INFO line per HTTP request is noise in the log file
-        for name in ("httpx", "httpx2", "httpcore", "openai", "faster_whisper"):
+        for name in ("httpx", "httpx2", "httpcore", "openai", "faster_whisper", "pypdf"):
             logging.getLogger(name).setLevel(logging.WARNING)
 
 

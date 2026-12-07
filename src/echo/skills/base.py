@@ -15,6 +15,12 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
+# Skills that only look things up; see Skill.read_only.
+READ_ONLY_SKILLS = frozenset({
+    "get_time", "get_date", "tell_joke", "list_folder", "find_files", "read_file",
+    "find_duplicate_files", "search_knowledge", "list_facts", "recall_conversations",
+})
+
 
 class Risk(StrEnum):
     SAFE = "safe"          # read-only or trivially reversible (tell the time, open a website)
@@ -36,6 +42,9 @@ class Skill:
     # For CONFIRM skills: builds the exact yes/no question from the call's arguments,
     # e.g. "Should I forget that your wifi password is in the blue notebook?"
     confirm_question: Callable[[dict[str, Any]], str] | None = None
+    # True = only looks things up (no change anywhere), so a backup brain may safely run it
+    # again. Anything that changes the PC, a file or Echo's memory stays False.
+    read_only: bool = False
 
     def run(self, **kwargs: Any) -> str:
         return self.handler(**kwargs)
@@ -48,6 +57,10 @@ class SkillRegistry:
         self._skills: dict[str, Skill] = {}
 
     def register(self, skill: Skill) -> Skill:
+        if skill.name in READ_ONLY_SKILLS and not skill.read_only:
+            from dataclasses import replace
+
+            skill = replace(skill, read_only=True)
         if skill.name in self._skills:
             raise ValueError(f"Skill '{skill.name}' is already registered")
         self._skills[skill.name] = skill

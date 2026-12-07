@@ -9,8 +9,16 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - File actions (Phase 3.2): `delete_files` (to the Recycle Bin), `move_files` and `rename_file` ask a yes/no question that reads the exact files back first. Exact names or paths only, never a fuzzy guess; ambiguous names are refused. Nothing is overwritten, at most 25 files at a time, and private files can't be touched. `create_folder` doesn't need confirmation. The document index refreshes after every change.
 - System controls (Phase 3.3): volume (up / down / set / mute), media keys, brightness (get / set / up / down), open apps (now Chrome, Edge, Word, Excel, PowerPoint, VS Code, Settings, File Explorer, Terminal, Teams, Spotify…), switch to an app, show the desktop, screenshot. Closing an app, lock and sleep ask first. Built on plain Windows calls, no new packages. `[system]` settings.
 
+- `find_duplicate_files`: finds files with identical content, whatever their names, in the allowed folders. It counts them by type and space wasted, and is read-only. Very large files are compared by samples and labelled "very likely identical".
+- Screenshots folders (`~/Pictures/Screenshots`, OneDrive too) are allowed. File-name search ranks whole-word matches first ("exam" finds "Exam (C)" before "Example").
+- Echo says plainly that it can't download songs, videos or files, and offers a Google search instead.
+- `python -m echo.evals.rag`: own-files question test (questions kept in the git-ignored `data/eval/`).
+
 ### Fixed
 - If the language model failed *after* running an action in the same turn (e.g. a per-minute rate limit), the backup brain started the request again and could repeat the action (a second lock prompt; volume changed twice). Echo now replies from what was already done instead.
+- Voice mode could fail to start on a low-memory PC (`mkl_malloc: failed to allocate memory` while loading offline Whisper). Offline Whisper now loads only when first needed, a speech engine that fails to load is skipped, and background indexing starts 30 s after launch.
+- After a rate limit, answers sometimes came out as the raw first line of a tool's output. Read-only tools (find, list, read, search…) may now be handed to the backup brain. The fallback reply summarises the result, and an empty model reply after an action says what was done.
+- PDF-parser warnings no longer flood the console (log file only).
 
 ## [0.3.0] - 2026-11-07
 Phase 2: **personal knowledge and clear hearing**. [Plan and results](docs/phases/PHASE_2_PLAN.md).

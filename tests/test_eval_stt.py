@@ -87,3 +87,11 @@ def test_record_rejects_bad_numbers(bad, monkeypatch):
     monkeypatch.setattr(stt, "record", lambda redo: None)
     with pytest.raises(SystemExit):
         stt.main(["record", bad])
+
+
+def test_rag_answer_check_ignores_special_spaces():
+    from echo.evals.rag import answer_ok
+
+    assert answer_ok("it is if (expression != 0)", ["!= 0"], [])
+    assert answer_ok("First and LAST word", [], ["first", "last"])
+    assert not answer_ok("only the first", [], ["first", "last"])

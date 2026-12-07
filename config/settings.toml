@@ -183,5 +183,7 @@ hotkey = "ctrl+alt+e"          # press: Echo stops talking and listens to you ("
 [accounts]
 # Calendar and email. Reading is free; sending email and adding events always ask first.
 outlook = true      # classic Outlook desktop app (uses the accounts Outlook is signed in to)
+outlook_accounts = []  # only these addresses; empty = all. Tip: put them in .env instead as
+                       # ECHO_OUTLOOK_ACCOUNTS=you@school.edu (kept out of git)
 google = true       # after a one-time sign-in: python -m echo.accounts connect google
 folder = "data/accounts"   # Google sign-in files live here (git-ignored)

@@ -3,12 +3,15 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.4.0] - 2026-12-06
+Phase 3: **doing things on the PC**. [Plan and results](docs/phases/PHASE_3_PLAN.md).
+
 ### Added
 - File access (Phase 3.1): Echo can list, find, read and open files in Downloads, Documents and Desktop (`[files]`). Nothing outside them, and the Echo project folder is excluded. Private files (IDs, visa, transcripts, medical, finance, resumes; detected by name and by filled-in form fields in the content) are hidden, never read or indexed, and Echo says so when asked.
 - Readable documents in those folders are indexed in place, with no copies. New, changed and deleted files are picked up at startup, every `[files].reindex_minutes` (10) while Echo runs, and on "refresh my files". Skipped files (scans, too big) are remembered so they aren't re-read.
 - File actions (Phase 3.2): `delete_files` (to the Recycle Bin), `move_files` and `rename_file` ask a yes/no question that reads the exact files back first. Exact names or paths only, never a fuzzy guess; ambiguous names are refused. Nothing is overwritten, at most 25 files at a time, and private files can't be touched. `create_folder` doesn't need confirmation. The document index refreshes after every change.
 - System controls (Phase 3.3): volume (up / down / set / mute), media keys, brightness (get / set / up / down), open apps (now Chrome, Edge, Word, Excel, PowerPoint, VS Code, Settings, File Explorer, Terminal, Teams, Spotify…), switch to an app, show the desktop, screenshot. Closing an app, lock and sleep ask first. Built on plain Windows calls, no new packages. `[system]` settings.
-
 - `find_duplicate_files`: finds files with identical content, whatever their names, in the allowed folders. It counts them by type and space wasted, and is read-only. Very large files are compared by samples and labelled "very likely identical".
 - Screenshots folders (`~/Pictures/Screenshots`, OneDrive too) are allowed. File-name search ranks whole-word matches first ("exam" finds "Exam (C)" before "Example").
 - Echo says plainly that it can't download songs, videos or files, and offers a Google search instead.

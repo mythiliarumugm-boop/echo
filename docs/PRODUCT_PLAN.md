@@ -1,7 +1,7 @@
 # Echo — Product Plan
 
 **E.C.H.O. — Enhanced Computer Helping Operator**
-Status: v0.3.0 (personal knowledge and clear hearing) · Last updated: 2026-11-07
+Status: v0.4.0 (doing things on the PC) · Last updated: 2026-12-06
 
 ---
 
@@ -83,8 +83,8 @@ Mobile apps, multiple users, voice cloning, local LLM training, macOS/Linux pack
 | 0 | v0.1 ✅ | Prototype | Single-file keyword bot (`legacy/echo_v1.py`) | Talks and opens apps |
 | 1 | **v0.2 ✅** | **Modular foundation and cloud brain** | Package layout, interfaces, skills and risk tiers, safety policy, config, console mode, tests, CI, git workflow. LLM brain with tool calling on any OpenAI-compatible API (OpenRouter free models by default, with fallback models) | Live conversation with tool use works |
 | 2 | **v0.3 ✅** | **Personal knowledge and clear hearing** ([plan](phases/PHASE_2_PLAN.md)) | RAG over your files, facts told by voice and past conversations (local index). Silero VAD and Groq Whisper STT with a local fallback. WER and RAG eval sets | WER ≤ ½ the Google baseline, RAG eval ≥ 80 % |
-| 3 | v0.4 | **Doing things** ([plan](phases/PHASE_3_PLAN.md)) | File access in Downloads / Documents / Desktop (index in place + list, find, read, open). Private files are hidden. File tasks (delete to Recycle Bin, move, rename) with a read-back and a yes/no check. System controls (volume, media, apps, windows, brightness, lock, sleep). Later: barge-in, push-to-talk, wake word. Voice stays as is (ElevenLabs dropped 2026-11-15) | 10 real daily tasks done by voice, zero unconfirmed risky actions, own-files RAG ≥ 16/20 |
-| 4 | v0.5 | **Integrations** | Calendar, email, music, notes apps. Streaming replies. Cost logging. Optional local or no-logging model for private data | Daily-driver for a week |
+| 3 | **v0.4 ✅** | **Doing things** ([plan](phases/PHASE_3_PLAN.md)) | File access in Downloads / Documents / Desktop (index in place + list, find, read, open). Private files are hidden. File tasks (delete to Recycle Bin, move, rename) with a read-back and a yes/no check. System controls (volume, media, apps, windows, brightness, lock, sleep). Later: barge-in, push-to-talk, wake word. Voice stays as is (ElevenLabs dropped 2026-11-15) | 10 real daily tasks done by voice, zero unconfirmed risky actions, own-files RAG ≥ 16/20 |
+| 4 | v0.5 | **Natural conversation and integrations** | Barge-in (interrupt Echo while it talks), push-to-talk hotkey, wake word (moved from Phase 3). Calendar, email, music, notes apps. Text recognition for scanned PDFs. Streaming replies. Optional local or no-logging model for private data | Daily-driver for a week |
 | 5 | v1.0 | **Desktop agent** | `echo.agent`: screen perception, planner, act/verify loop, step budget, kill word and hotkey, autonomy settings UI | Completes 5 scripted multi-app tasks unattended with zero unconfirmed risky actions |
 
 ## 9. Risks and mitigations

@@ -72,17 +72,28 @@ def _pdf(path: Path) -> list[Section]:
         except Exception:
             log.warning("skipping password-protected PDF: %s", path.name)
             return []
-    sections = []
+    texts: dict[int, str] = {}
+    empty: list[int] = []
     for number, page in enumerate(reader.pages, 1):
         try:
             text = (page.extract_text() or "").strip()
         except Exception as exc:  # one bad page shouldn't lose the whole file
             log.warning("%s page %d unreadable: %s", path.name, number, exc)
-            continue
-        if text:
-            sections.append(Section(text, f"page {number}"))
+            text = ""
+        if len(text) >= 20:
+            texts[number] = text
+        else:
+            empty.append(number)  # scanned / image-only page: try text recognition
+    scanned: dict[int, str] = {}
+    if empty:
+        from echo.knowledge import ocr
+
+        scanned = ocr.ocr_pdf_pages(path, empty)
+    sections = [Section(texts[n], f"page {n}") if n in texts
+                else Section(scanned[n], f"page {n} (scanned)")
+                for n in sorted(set(texts) | set(scanned))]
     if not sections:
-        log.warning("%s has no extractable text (scanned PDF? OCR is not supported yet)", path.name)
+        log.warning("%s has no readable text (scanned with no recognisable text?)", path.name)
     return sections
 
 

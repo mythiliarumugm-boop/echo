@@ -21,6 +21,11 @@ dependencies = [
 openai = ["openai>=1.40"]
 speech = ["faster-whisper>=1.1", "onnxruntime>=1.18"]
 rag = ["fastembed>=0.4", "sqlite-vec>=0.1.6", "pypdf>=4", "python-docx>=1.1"]
+# Text recognition for scanned PDFs, using the OCR built into Windows.
+ocr = ["pypdfium2>=4", "winrt-runtime>=2", "winrt-Windows.Media.Ocr>=2",
+       "winrt-Windows.Graphics.Imaging>=2", "winrt-Windows.Storage.Streams>=2",
+       "winrt-Windows.Foundation>=2", "winrt-Windows.Foundation.Collections>=2",
+       "winrt-Windows.Globalization>=2"]
 dev = ["pytest>=8", "ruff>=0.5"]
 
 [project.scripts]

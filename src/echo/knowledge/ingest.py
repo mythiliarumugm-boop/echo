@@ -58,6 +58,15 @@ def embedding_text(title: str, location: str, text: str) -> str:
 
 PathRule = Callable[[Path], "str | None"]   # returns a reason to skip, or None
 RECHECK = {"looks personal"}  # skip reasons that depend on rules, not on the file itself
+# Before text recognition existed, scans were skipped as "no text found"; re-check those once.
+NO_TEXT = "no text found"
+NO_TEXT_AFTER_OCR = "no readable text, even with OCR"
+
+
+def _ocr_available() -> bool:
+    from echo.knowledge import ocr
+
+    return ocr.available()
 
 
 def _skip_reason(store: KnowledgeStore, uri: str) -> str:
@@ -116,7 +125,9 @@ def ingest_folder(
                 continue
 
             existing = store.get_source(uri)
-            if existing and existing.kind == "skipped" and _skip_reason(store, uri) in RECHECK:
+            was_skipped = existing is not None and existing.kind == "skipped"
+            reason_before = _skip_reason(store, uri) if was_skipped else ""
+            if reason_before in RECHECK or (reason_before == NO_TEXT and _ocr_available()):
                 existing = None  # privacy rules can change: re-check instead of trusting the skip
             if existing and existing.size == stat.st_size and existing.mtime == stat.st_mtime:
                 report.unchanged += 1
@@ -143,7 +154,8 @@ def ingest_folder(
                 continue
             chunks = chunk_sections(sections, chunk_words, overlap_words)
             if not chunks:
-                remember_skip(path, uri, "no text found", digest, stat)
+                remember_skip(path, uri, NO_TEXT_AFTER_OCR if _ocr_available() else NO_TEXT,
+                              digest, stat)
                 continue
 
             title = path.stem.replace("_", " ").replace("-", " ")

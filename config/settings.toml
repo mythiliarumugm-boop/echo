@@ -34,7 +34,8 @@ learn_names_from_facts = false
 local_model_path = "data/models/whisper/models--Systran--faster-whisper-small.en"
 
 [tts]
-provider = "pyttsx3"    # text-to-speech: "pyttsx3" (offline, Windows SAPI voices)
+provider = "sapi"       # text-to-speech: "sapi" (Windows voices, can be stopped mid-sentence)
+                        # or "pyttsx3" (same voices, can't be interrupted)
 rate = 175
 
 [brain]
@@ -164,3 +165,14 @@ notes_folder = ""        # quick notes; "" = Documents\Echo Notes (OneDrive if y
 # PC controls: volume, media keys, brightness, open/switch/close apps, show desktop,
 # screenshot, lock, sleep. Closing apps, lock and sleep always ask first.
 enabled = true
+
+[listen]
+# How Echo knows you are talking to it:
+#   "always"    - every sentence (old behaviour)
+#   "wake_word" - only sentences that start with "Echo, ..." (or a follow-up right after a reply)
+#   "hotkey"    - only after pressing the hotkey (push-to-talk)
+#   "both"      - wake word OR hotkey
+mode = "both"
+follow_up_seconds = 8          # after Echo answers, you can reply without saying "Echo"
+hotkey = "ctrl+alt+e"          # press: Echo stops talking and listens to you ("E" for Echo).
+                               # If another app already uses it, Echo picks a free backup.

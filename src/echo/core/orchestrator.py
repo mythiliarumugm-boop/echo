@@ -151,6 +151,9 @@ class Assistant:
                 log.exception("could not record the conversation turn")
         self.speak_notices()
         self.mouth.say(reply)
+        replied = getattr(self.ears, "replied", None)
+        if replied is not None:
+            replied()  # allow a follow-up without the wake word
         return True
 
     def speak_notices(self) -> None:

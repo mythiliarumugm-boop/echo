@@ -47,18 +47,67 @@ def build_channels(
     stt = build_stt(settings, notices, vocabulary)
     recorder = build_recorder(settings)
 
-    if settings.tts.provider == "pyttsx3":
+    tts = build_tts(settings)
+    listen = settings.listen
+    ears = VoiceInput(recorder, stt, settings.audio.continuation_wait,
+                      settings.audio.max_continuations, mode=listen.mode,
+                      wake_words=listen.wake_words, follow_up_seconds=listen.follow_up_seconds)
+    mouth = VoiceOutput(tts, name)
+    ears.say = mouth.say  # "Echo?" -> "Yes?"
+    if listen.mode in ("hotkey", "both") and listen.hotkey and os.name == "nt":
+        start_hotkey(listen.hotkey, ears, mouth)
+    return ears, mouth
+
+
+def build_tts(settings: Settings):
+    """SAPI (can be stopped mid-sentence by the hotkey), else pyttsx3 - same Windows voices."""
+    provider = settings.tts.provider
+    if provider == "sapi":
+        try:
+            from echo.speech.tts.sapi_tts import SapiTextToSpeech
+
+            return SapiTextToSpeech(settings.tts.rate)
+        except Exception as exc:
+            log.warning("SAPI voice unavailable (%s); using pyttsx3", exc)
+            provider = "pyttsx3"
+    if provider == "pyttsx3":
         from echo.speech.tts.pyttsx3_tts import Pyttsx3TextToSpeech
 
-        tts = Pyttsx3TextToSpeech(settings.tts.rate)
-    else:
-        raise ConfigError(f"Unknown text-to-speech provider: {settings.tts.provider}")
+        return Pyttsx3TextToSpeech(settings.tts.rate)
+    raise ConfigError(f"Unknown text-to-speech provider: {settings.tts.provider}")
 
-    return (
-        VoiceInput(recorder, stt, settings.audio.continuation_wait,
-                   settings.audio.max_continuations),
-        VoiceOutput(tts, name),
-    )
+
+BACKUP_HOTKEYS = ("ctrl+alt+e", "ctrl+shift+space", "ctrl+alt+f12")
+
+
+def start_hotkey(spec: str, ears, mouth) -> None:
+    """One key: stop Echo talking AND listen to the next sentence (no wake word)."""
+    from echo.channels.hotkey import GlobalHotkey
+
+    def pressed() -> None:
+        mouth.stop()
+        ears.arm()
+        try:
+            import winsound
+
+            winsound.Beep(880, 80)  # short "I'm listening" cue
+        except Exception:
+            pass
+        print("(listening - go ahead)")
+
+    # Another app may already own the key (Ctrl+Alt+Space was taken on the dev PC):
+    # fall back to the first free backup and say which one is active.
+    for candidate in dict.fromkeys([spec, *BACKUP_HOTKEYS]):
+        try:
+            hotkey = GlobalHotkey(candidate, pressed).start()
+        except ValueError as exc:
+            log.warning("hotkey %r not valid: %s", candidate, exc)
+            continue
+        if not hotkey.failed:
+            note = "" if candidate == spec else f" ({spec} is used by another app)"
+            print(f"(Press {candidate} to talk to Echo, or to stop it mid-sentence{note}.)")
+            return
+    log.warning("no free hotkey found; push-to-talk is off (the wake word still works)")
 
 
 def build_recorder(settings: Settings):

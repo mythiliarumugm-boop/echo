@@ -301,9 +301,11 @@ def build_files(settings: Settings, registry: SkillRegistry):
 def index_folders(settings: Settings, store, embedder, access=None, progress=None):
     """Index the knowledge folder and (if enabled) the allowed folders in place."""
     from echo.files.access import is_sensitive_name, is_sensitive_text
+    from echo.knowledge import ocr
     from echo.knowledge.ingest import ingest_folders
 
     cfg = settings.knowledge
+    ocr.set_enabled(cfg.ocr)
     folders = [resolve_path(cfg.folder)]
     if access is not None and settings.files.index_in_place:
         folders += access.roots

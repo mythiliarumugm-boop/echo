@@ -132,6 +132,7 @@ folder = "~/EchoKnowledge"
 db_path = "data/echo.db"
 exclude = ["~$*", "*.tmp", ".*"]   # Office lock files, temp files, hidden files
 max_file_mb = 25
+ocr = true         # read scanned / image-only PDF pages with Windows' built-in OCR
 min_score = 0.62   # relevance bar (measured: relevant questions >= 0.66, unrelated <= 0.57)
 top_k = 4          # passages given to the language model per question
 

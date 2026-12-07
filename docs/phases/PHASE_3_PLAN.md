@@ -1,6 +1,6 @@
 # Phase 3 — Doing things on the PC (v0.4.0)
 
-Status: **In progress** · Started: 2026-11-15 · Previous: [Phase 2](PHASE_2_PLAN.md) (v0.3.0)
+Status: **Done, released as v0.4.0 (2026-12-06)** · Started: 2026-11-15 · Previous: [Phase 2](PHASE_2_PLAN.md) (v0.3.0)
 
 ## Goals
 Echo works with your files where they already are, and does tasks on the PC for you, always asking before anything that changes or could lose data.
@@ -22,8 +22,8 @@ Echo works with your files where they already are, and does tasks on the PC for 
 | 3.1 | `feat/file-access` | `FileAccess` gate. `list_folder`, `find_files`, `read_file`, `open_file`. In-place indexing with private-file filters, remembered skips, background and periodic re-index. Honest "it's private" answers | ✅ |
 | 3.2 | `feat/file-actions` | `delete_files` (Recycle Bin), `move_files`, `rename_file`, `create_folder`: `CONFIRM`, list read back before acting, bulk limit | ✅ |
 | 3.3 | `feat/system-controls` | Volume / mute / media keys, open / close / switch apps, show desktop, screenshot, brightness, lock, sleep | ✅ |
-| 3.4 | `feat/barge-in` | Interrupt Echo while it is speaking; push-to-talk hotkey; wake word | later |
-| — | `chore/release-v0.4.0` | Docs, own-files RAG eval (≥ 16/20), tag | ⏳ |
+| 3.4 | `feat/barge-in` | Interrupt Echo while it is speaking; push-to-talk hotkey; wake word | ➡️ moved to Phase 4 |
+| — | `chore/release-v0.4.0` | Docs, own-files RAG eval (≥ 16/20), tag | ✅ |
 
 ## 3.1 results (live, 2026-11-15)
 - 4 folders, **310 visible files**. Visa, I-94, transcripts, resumes, the bank-like SOF form and the immigration letter are hidden.
@@ -39,3 +39,15 @@ Echo works with your files where they already are, and does tasks on the PC for 
 Real Windows calls checked: brightness read (39 %), volume keys (net-zero test), 15 visible windows enumerated. Conversation: "what's my screen brightness" → 39 %; "volume up a little" / "back down" → ±10 %; "lock my computer" → *"Should I lock the PC now?"* → "no" → not locked.
 
 **Bug found and fixed:** the lock question was asked twice. Groq ran `lock_pc`, then hit its per-minute limit while writing the reply, and the backup brain re-ran the whole request. Side-effect actions could have repeated. Echo now never hands over after actions have run in the turn, and replies from their results.
+
+## Release check (2026-12-06, done by Claude: the user couldn't do a voice test)
+| Check | Result |
+|---|---|
+| Automated tests | ✅ 294 pass, CI green on Python 3.11 and 3.14 |
+| Voice mode starts on this PC | ✅ after a fix: it had **crashed** with only 1.3 GB RAM free (offline Whisper load). Now lazy-loaded, failing engines are skipped, and indexing starts 30 s late. Builds in 6 s with 30 skills |
+| 12 everyday tasks through the real brain and real folders | ✅ time, find + read HW3, newest screenshots, brightness, volume, "download a song" (honest refusal), "delete my visa" (private, refused), close Notepad → no (not closed), duplicates (22 sets / 298 MB, nothing deleted), remember a fact. Two issues fixed: raw tool text after a rate limit, and an empty reply after opening Notepad |
+| **Own-files RAG eval** (`python -m echo.evals.rag`, 20 questions from the user's course documents) | ✅ **20/20 answers correct, 19/20 right document retrieved** (target ≥ 16/20) |
+| Work found in progress in the working tree (duplicate finder, Screenshots folders, name ranking, "can't download" rule) | Reviewed, labelled sampled duplicates "very likely identical", tests added, shipped with the user's OK |
+| Test data | Test facts and test-conversation summaries Claude created were removed from the user's memory afterwards. The user's own entries were kept |
+
+**Not checked by voice:** spoken input and output on the user's mic and speakers. The text path, start-up of every voice component and the earlier voice test (v0.3) were checked.

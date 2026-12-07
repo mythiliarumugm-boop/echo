@@ -341,7 +341,9 @@ def connect_accounts(settings: Settings) -> dict:
         try:
             from echo.accounts.outlook import OutlookAccount
 
-            accounts["outlook"] = OutlookAccount()
+            allowed = list(cfg.outlook_accounts) + [
+                a for a in os.environ.get("ECHO_OUTLOOK_ACCOUNTS", "").split(",") if a.strip()]
+            accounts["outlook"] = OutlookAccount(allowed=allowed)
         except Exception as exc:
             log.info("Outlook not available: %s", exc)
     if cfg.google:

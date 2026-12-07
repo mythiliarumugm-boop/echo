@@ -118,6 +118,9 @@ class FilesConfig:
 @dataclass(frozen=True)
 class AccountsConfig:
     outlook: bool = True   # classic Outlook desktop app, if installed and signed in
+    # Only these Outlook accounts (email addresses); empty = all. Also ECHO_OUTLOOK_ACCOUNTS
+    # in .env (comma separated), which keeps your addresses out of the shared settings file.
+    outlook_accounts: tuple[str, ...] = ()
     google: bool = True    # after: python -m echo.accounts connect google
     folder: str = "data/accounts"  # Google sign-in files (git-ignored)
 
@@ -174,7 +177,7 @@ def _build(cls: type, section: str, data: dict[str, Any]) -> Any:
     if "system_prompt" in values:
         values = {**values, "system_prompt": values["system_prompt"].strip()}
     for key in ("fallback_models", "providers", "vocabulary", "exclude", "allowed_folders",
-                "private_words", "wake_words"):
+                "private_words", "wake_words", "outlook_accounts"):
         if key in values:
             values = {**values, key: tuple(values[key])}
     if cls is BrainConfig and isinstance(values.get("backup"), dict):

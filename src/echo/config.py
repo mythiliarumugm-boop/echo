@@ -146,6 +146,30 @@ class MemoryConfig:
 
 
 @dataclass(frozen=True)
+class AgentConfig:
+    """Phase 5 desktop agent: Echo carrying out multi-step tasks on the screen."""
+    enabled: bool = True
+    # ask_each_step | ask_risky (safe steps run, risky ones ask) | trusted_apps
+    autonomy: str = "ask_risky"
+    # Apps (process names) where `trusted_apps` runs without questions.
+    trusted_apps: tuple[str, ...] = ("notepad", "explorer", "winword", "chrome")
+    # When a window describes too little of itself, send a screenshot to a vision model.
+    cloud_screenshots: bool = True
+    max_steps: int = 15          # actions per task
+    max_seconds: int = 180       # time per task
+    max_elements: int = 80       # screen items shown to the model per step
+    screenshots_folder: str = "data/agent/screens"  # local only; git-ignored
+    keep_screenshots_days: int = 7
+
+    def __post_init__(self) -> None:
+        if self.autonomy not in AUTONOMY_LEVELS:
+            raise ConfigError(f"[agent].autonomy must be one of {', '.join(AUTONOMY_LEVELS)}")
+
+
+AUTONOMY_LEVELS = ("ask_each_step", "ask_risky", "trusted_apps")
+
+
+@dataclass(frozen=True)
 class Settings:
     assistant: AssistantConfig = field(default_factory=AssistantConfig)
     audio: AudioConfig = field(default_factory=AudioConfig)
@@ -160,6 +184,7 @@ class Settings:
     system: SystemConfig = field(default_factory=SystemConfig)
     listen: ListenConfig = field(default_factory=ListenConfig)
     accounts: AccountsConfig = field(default_factory=AccountsConfig)
+    agent: AgentConfig = field(default_factory=AgentConfig)
 
 
 def resolve_path(value: str) -> Path:
@@ -177,7 +202,7 @@ def _build(cls: type, section: str, data: dict[str, Any]) -> Any:
     if "system_prompt" in values:
         values = {**values, "system_prompt": values["system_prompt"].strip()}
     for key in ("fallback_models", "providers", "vocabulary", "exclude", "allowed_folders",
-                "private_words", "wake_words", "outlook_accounts"):
+                "private_words", "wake_words", "outlook_accounts", "trusted_apps"):
         if key in values:
             values = {**values, key: tuple(values[key])}
     if cls is BrainConfig and isinstance(values.get("backup"), dict):
@@ -213,4 +238,5 @@ def load_settings(path: str | Path | None = None) -> Settings:
         system=_build(SystemConfig, "system", data),
         listen=_build(ListenConfig, "listen", data),
         accounts=_build(AccountsConfig, "accounts", data),
+        agent=_build(AgentConfig, "agent", data),
     )

@@ -112,6 +112,7 @@ class FilesConfig:
     reindex_minutes: float = 10.0     # ...and again every N minutes while Echo runs (0 = off)
     private_words: tuple[str, ...] = ()  # extra words that mark a file private, e.g. your name
     max_read_chars: int = 4000
+    notes_folder: str = ""  # quick notes; "" = Documents\Echo Notes (OneDrive if present)
 
 
 @dataclass(frozen=True)

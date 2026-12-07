@@ -67,12 +67,15 @@ class OpenAIBrain:
         name: str = "llm",
         notices: ServiceNotices | None = None,
         context_provider: Callable[[Conversation], str | None] | None = None,
+        tool_selector=None,
     ) -> None:
         provider = provider_from_url(base_url)
         self.service = f"{provider} language model"
         self.as_backup = f"the {provider} language model"
         self.notices = notices
         self.context_provider = context_provider  # e.g. personal knowledge (RAG)
+        self.tool_selector = tool_selector  # offer only the tools that fit the request
+        self._last_tools: set[str] = set()
         if client is None:
             try:
                 from openai import OpenAI
@@ -109,7 +112,13 @@ class OpenAIBrain:
         self.notices.report_usage(self.service, raw.headers)
         return raw.parse()
 
-    def tool_definitions(self) -> list[dict[str, Any]]:
+    def tool_definitions(self, query: str | None = None) -> list[dict[str, Any]]:
+        skills = [s for s in self.registry if s.risk is not Risk.BLOCKED]
+        if self.tool_selector is not None and query:
+            try:
+                skills = self.tool_selector.select(query, skills, self._last_tools)
+            except Exception:  # selection is an optimisation: never lose the tools over it
+                log.debug("tool selection failed; offering all tools", exc_info=True)
         return [
             {
                 "type": "function",
@@ -119,8 +128,7 @@ class OpenAIBrain:
                     "parameters": s.parameters,
                 },
             }
-            for s in self.registry
-            if s.risk is not Risk.BLOCKED
+            for s in skills
         ]
 
     def respond(self, conversation: Conversation) -> str:
@@ -133,7 +141,9 @@ class OpenAIBrain:
             messages.append({"role": "system", "content": context})
         messages += [{"role": m.role, "content": m.content} for m in conversation.messages]
 
-        tools = self.tool_definitions()
+        from echo.knowledge.context import ContextBuilder
+
+        tools = self.tool_definitions(ContextBuilder.query_for(conversation))
         extra: dict[str, Any] = {"tools": tools} if tools else {}
         body = dict(self.extra_body)
         if self.fallback_models:
@@ -190,6 +200,7 @@ class OpenAIBrain:
                 result = self.executor.execute(call.function.name, args)
                 tool_results.append(result)
                 tools_run.append(call.function.name)
+                self._last_tools = set(tools_run)
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": result})
 
         return "Sorry, that request needed more steps than I'm allowed to take."

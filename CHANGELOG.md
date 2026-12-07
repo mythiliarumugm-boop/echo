@@ -5,6 +5,12 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 ## [Unreleased]
 ### Added
 - Scanned / image-only PDFs (Phase 4.1): pages without a text layer are read with **Windows' built-in OCR** (local, free; `[knowledge].ocr`, new `ocr` extra). Pages with too little recognised text (handwriting, photos) are dropped. Passages are labelled "page N (scanned)". PDFs previously skipped as "no text found" are re-checked once. Tested on the user's lecture slides, e.g. *"A method is a function associated with a specific object…"*.
+- Any installed app (Phase 4.2): `open_installed_app` opens any of the ~130 Start-menu apps, desktop or Store (WhatsApp, Zoom, Outlook, Teams…), via Windows' `Get-StartApps`. Uninstallers are never matched.
+- Music: `play_music` opens Spotify (default), YouTube or YouTube Music searching for a song, artist or playlist. Media keys then control playback.
+- Quick notes: `take_note` / `read_notes`. Notes are saved to `Documents\Echo Notes` (OneDrive if present), which is indexed, so Echo can answer from them.
+
+### Changed
+- The language model is offered only the tools that fit each request: the closest ~10 by meaning, a few always-on tools, and the tools from the last turn. Request size dropped from ~3,100 to ~1,360 tokens (about twice as many questions per minute on Groq's free tier). The needed tool was kept in 36/36 offline cases, with 14/15 live tool choices.
 
 ## [0.4.0] - 2026-12-06
 Phase 3: **doing things on the PC**. [Plan and results](docs/phases/PHASE_3_PLAN.md).

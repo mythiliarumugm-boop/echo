@@ -183,6 +183,14 @@ def build_brain(
 
     from echo.brain.openai_brain import OpenAIBrain
 
+    # Offer the LLM only the tools that fit each request (uses the local embedding model).
+    tool_selector = None
+    embedder = getattr(getattr(context_provider, "retriever", None), "embedder", None)
+    if embedder is not None:
+        from echo.brain.tool_selection import ToolSelector
+
+        tool_selector = ToolSelector(embedder.embed_query, embedder.embed_documents)
+
     # Primary LLM, then [brain.backup], then (optionally) the offline rules.
     chain: list[Brain] = []
     for label, llm_cfg in (("primary", cfg), ("backup", cfg.backup)):
@@ -206,6 +214,7 @@ def build_brain(
                 name=f"{label}:{llm_cfg.model}",
                 notices=notices,
                 context_provider=context_provider,
+                tool_selector=tool_selector,
             )
         )
 
@@ -265,6 +274,27 @@ def make_summariser(brain: Brain):
         raise RuntimeError(f"no LLM could summarise: {last_error}")
 
     return summarise
+
+
+def notes_folder(settings: Settings) -> Path:
+    if settings.files.notes_folder:
+        return resolve_path(settings.files.notes_folder)
+    onedrive_docs = Path.home() / "OneDrive" / "Documents"
+    docs = onedrive_docs if onedrive_docs.is_dir() else Path.home() / "Documents"
+    return docs / "Echo Notes"
+
+
+def register_media_notes(settings: Settings, registry: SkillRegistry) -> None:
+    """Any Start-menu app, Spotify / YouTube music, quick notes (Phase 4.2)."""
+    from echo.skills.media_notes_skills import register_media_notes_skills
+
+    finder = None
+    if settings.system.enabled and os.name == "nt":
+        from echo.system.apps import AppFinder
+
+        finder = AppFinder()
+    register_media_notes_skills(registry, finder,
+                                notes_folder(settings) if settings.files.enabled else None)
 
 
 def build_files(settings: Settings, registry: SkillRegistry):
@@ -417,6 +447,7 @@ def build_assistant(settings: Settings, text_mode: bool = False) -> Assistant:
         from echo.system.windows import WindowsSystem
 
         register_system_skills(registry, WindowsSystem())
+    register_media_notes(settings, registry)
     context_provider = build_knowledge(settings, registry, access)
     ears, mouth = build_channels(settings, text_mode, notices,
                                  build_vocabulary(settings, context_provider))

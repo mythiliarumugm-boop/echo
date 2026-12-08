@@ -1,4 +1,4 @@
-# `echo.agent` — autonomous desktop agent (Phase 5, in progress: 5.1–5.3 built)
+# `echo.agent` — autonomous desktop agent (Phase 5: 5.1–5.4 built, 5.5 evaluation pending)
 
 Plan: [docs/phases/PHASE_5_PLAN.md](../../../docs/phases/PHASE_5_PLAN.md). Try it: `python -m echo.agent screen`.
 
@@ -17,7 +17,7 @@ Plan: [docs/phases/PHASE_5_PLAN.md](../../../docs/phases/PHASE_5_PLAN.md). Try i
 ## Rules this package must follow
 
 1. **Never touch the OS directly.** Every action goes through `ToolExecutor`, so `PermissionPolicy` and the audit log apply.
-2. **Screen-control skills default to `Risk.CONFIRM`.** They only drop to `SAFE` for an allow-list the user approves.
+2. **Every action goes through `guard.py`.** Risky steps ask, blocked contexts refuse, and the autonomy level (`[agent].autonomy`) decides whether ordinary steps ask too.
 3. **The user can always interrupt.** Saying "Echo, stop" or pressing the hotkey ends the loop at once.
 4. **Secrets and private windows.** Screen text goes through `redact()`; `Screen.private` windows are never screenshotted.
 5. **Step budget.** Each task has a maximum number of actions, and going over it ends the task and reports back.

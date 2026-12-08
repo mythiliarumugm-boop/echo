@@ -9,7 +9,7 @@ import logging
 from typing import Any
 
 from echo.core.safety import PermissionPolicy
-from echo.skills.base import SkillRegistry
+from echo.skills.base import Risk, SkillRegistry
 
 audit_log = logging.getLogger("echo.audit")
 
@@ -26,6 +26,11 @@ class ToolExecutor:
         if skill is None:
             audit_log.warning("unknown skill requested: %s %s", name, args)
             return f"Error: there is no skill called {name}."
+
+        risk, reason = skill.assess(args)
+        if risk is Risk.BLOCKED and reason:
+            audit_log.info("blocked: %s %s (%s)", name, args, reason)
+            return f"Not allowed: {reason}."
 
         if not self.policy.allows(skill, args):
             audit_log.info("denied: %s %s", name, args)

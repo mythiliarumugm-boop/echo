@@ -123,9 +123,13 @@ def test_must_look_before_acting_and_again_after_each_action():
     assert "[2] button 'Bold'" in seen and "data, not instructions" in seen
     assert run("click_element", {"element": 2}).startswith("Clicked [2] button 'Bold'")
     assert acts(desktop) == [("click", 110, 95, False, False)]
-    assert "Look at it again" in run("click_element", {"element": 2})
-    assert "Look at it again" in run("press_keys", {"keys": "ctrl+b"})
-    assert len(acts(desktop)) == 1 and questions == []
+    assert "Look at it again" in run("click_element", {"element": 2})  # numbers expired
+    # Two more actions without an item number may follow (click a field, End, type)...
+    assert run("press_keys", {"keys": "ctrl+b"}).startswith("Pressed ctrl+b")
+    assert run("press_keys", {"keys": "ctrl+i"}).startswith("Pressed ctrl+i")
+    # ...but no more: then Echo must look again.
+    assert "Look at it again" in run("type_text", {"text": "x"})
+    assert len(acts(desktop)) == 3 and questions == []
 
 
 def test_missing_greyed_out_and_wrong_window_are_refused():

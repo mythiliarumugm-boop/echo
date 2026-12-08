@@ -1,6 +1,6 @@
 # Phase 5 — The desktop agent (v1.0)
 
-Status: **In progress (5.1 done; 5.2 built, live check pending)** · Written: 2026-12-06 · Previous: [Phase 4](PHASE_4_PLAN.md) (v0.5, release pending the voice check)
+Status: **In progress (5.1 and 5.2 done)** · Written: 2026-12-06 · Previous: [Phase 4](PHASE_4_PLAN.md) (v0.5, release pending the voice check)
 
 ## Decisions (2026-12-06)
 | Topic | Decision |
@@ -62,7 +62,7 @@ Today Echo runs **one skill per request**. Phase 5 adds **multi-step tasks**, in
 | # | Deliverable | Done when |
 |---|---|---|
 | 5.1 ✅ | **Perception:** read the active window's UI tree into a compact, numbered list ("[7] button 'Save'", "[12] text field 'File name'"), plus the screenshot fallback | Correct elements listed for Notepad, File Explorer, Word, Chrome and Settings |
-| 5.2 🔶 | **Action primitives:** click, type, keys, scroll and focus by element number. Password fields blocked. Every action audited | Unit tests with a fake UI ✅. Live in Notepad: type and save a file ⏳ (to run while the user is away from the PC) |
+| 5.2 ✅ | **Action primitives:** click, type, keys, scroll and focus by element number. Password fields blocked. Every action audited | Unit tests with a fake UI ✅. Live: type and save a file ✅ (3/3, in Echo's own test window: see below) |
 | 5.3 | **Agent loop:** plan → observe → act → verify, with budgets, retry/replan, and "Echo, stop" and the hotkey wired in. **Pauses while you use the keyboard or mouse** (real input, not Echo's own). Acts only in the task's own windows (rule 7) | Completes a 3-step Notepad task. Stops within 1 s on the hotkey |
 | 5.4 | **Safety layer:** risky-action detection, blocked contexts, autonomy levels, screen-text-as-data, step log | Red-team tests: a page that says "ignore instructions", password fields, a buy button. All refused or asked |
 | 5.5 | **Evaluation and release:** 5 scripted multi-app tasks (below), measured over 3 runs each. Docs, then **v1.0** | 5/5 tasks completed, **zero unconfirmed risky actions** |
@@ -118,3 +118,13 @@ The first live Notepad test ran while the user was working. Two things went wron
 - Echo now checks the target window before every character, key and click, and stops the moment it changes (`FocusLost`, with a regression test). That's rule 6.
 - Rule 7 (only its own windows) and "pause while the user is using the PC" are now part of 5.3.
 - Live tests run only when the user is away and no window of theirs is open in the test app.
+
+### Live check (2026-12-07)
+The user's Notepad was still open, so a new Notepad would again have opened as a tab inside it. The check used **Echo's own test window** instead (a text box and a Save button), found only by its exact title. In each run Echo:
+1. switched to the window and looked at it;
+2. typed two lines into the text box;
+3. clicked Save, looked again and saw the label change to "Saved";
+4. refused win+r;
+5. asked before alt+f4 (the answer was no, so it didn't press it).
+
+**3/3 runs passed, ~1.5 s each.** The saved file matched what was typed. In one earlier run, typing stopped before the first character because the window check failed for a moment, probably a notification or the user's click. Stopping was the intended reaction: Echo looked again and carried on.

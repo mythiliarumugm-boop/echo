@@ -11,6 +11,7 @@ from echo.channels.base import InputChannel, OutputChannel
 from echo.core.conversation import Conversation
 from echo.core.notices import ServiceNotices
 from echo.errors import EchoError
+from echo.speech.wake_phrase import WAKE_PHRASE, is_quit_command, is_sleep_command
 
 log = logging.getLogger(__name__)
 
@@ -92,7 +93,14 @@ class Assistant:
     def ask_yes_no(self, question: str) -> bool:
         """Used by the safety policy to confirm risky actions."""
         self.mouth.say(question)
+        replied = getattr(self.ears, "replied", None)
+        if replied is not None:
+            replied()  # a plain "yes" counts: no need to say "Echo, yes"
         return is_affirmative(self.ears.hear())
+
+    @property
+    def can_sleep(self) -> bool:
+        return bool(getattr(self.ears, "can_sleep", False))
 
     def run(self) -> None:
         try:
@@ -109,7 +117,11 @@ class Assistant:
             log.exception("could not save the conversation summary")
 
     def _loop(self) -> None:
-        self.mouth.say(f"{greeting()}. {self.name} is online. How can I help you?")
+        if getattr(self.ears, "asleep", False):
+            log.info("ready and asleep: waiting for %r (checked on this PC)", WAKE_PHRASE)
+            print(f"({self.name} is asleep. Say \"{WAKE_PHRASE}\" or press the hotkey.)")
+        else:
+            self.mouth.say(f"{greeting()}. {self.name} is online. How can I help you?")
         while True:
             try:
                 text = self.ears.hear()
@@ -129,7 +141,17 @@ class Assistant:
         if not text:
             self.mouth.say("Sorry, I didn't catch that.")
             return True
-        if is_exit_command(text):
+        if self.can_sleep:
+            if is_quit_command(text):
+                self.mouth.say("Shutting down. Goodbye.")
+                return False
+            if is_sleep_command(text) or is_exit_command(text):
+                self.mouth.say(f"Going offline. Say {WAKE_PHRASE.lower()} when you need me.")
+                self.ears.sleep()
+                self._close_session()  # save this conversation; the next one starts fresh
+                self.conversation.clear()
+                return True
+        elif is_exit_command(text):
             self.mouth.say("Goodbye. Shutting down.")
             return False
 

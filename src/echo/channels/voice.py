@@ -34,6 +34,11 @@ class VoiceInput:
                       `follow_up_seconds` after Echo's last reply
     mode "hotkey":    only the sentence after the push-to-talk hotkey (or a follow-up)
     mode "both":      wake word OR hotkey
+
+    Sleep (when an offline `wake_listener` is given): while asleep, sentences are checked
+    ON THIS PC for "Hey Echo, come online" and otherwise thrown away - nothing is sent
+    to the online speech service. The hotkey also wakes Echo. After `idle_seconds`
+    without a request, Echo goes back to sleep by itself.
     """
 
     def __init__(self, recorder, stt: SpeechToText, continuation_wait: float = 4.0,
@@ -41,7 +46,10 @@ class VoiceInput:
                  wake_words: tuple[str, ...] = DEFAULT_WAKE_WORDS,
                  follow_up_seconds: float = 8.0,
                  say: Callable[[str], None] | None = None,
-                 clock: Callable[[], float] = time.monotonic) -> None:
+                 clock: Callable[[], float] = time.monotonic,
+                 wake_listener=None, start_asleep: bool = False,
+                 idle_seconds: float = 600.0,
+                 greeting: Callable[[], str] | None = None) -> None:
         if mode not in LISTEN_MODES:
             raise ValueError(f"[listen].mode must be one of {LISTEN_MODES}")
         self.recorder = recorder
@@ -55,6 +63,31 @@ class VoiceInput:
         self.clock = clock
         self._armed = threading.Event()        # set by the push-to-talk hotkey
         self._awake_until = float("-inf")      # follow-up window after Echo's replies
+        self.wake_listener = wake_listener     # offline "Hey Echo, come online" check
+        self.idle_seconds = idle_seconds
+        self.greeting = greeting or (lambda: "Echo is online. How can I help?")
+        self.asleep = bool(start_asleep and self.can_sleep)
+        self._last_active = clock()
+
+    @property
+    def can_sleep(self) -> bool:
+        """Sleeping needs the offline wake check (and makes no sense in 'always' mode)."""
+        return self.wake_listener is not None and self.mode != "always"
+
+    def sleep(self) -> None:
+        if self.can_sleep:
+            self.asleep = True
+            self._armed.clear()
+            self._awake_until = float("-inf")
+            log.info("asleep: listening only for the wake phrase, on this PC")
+
+    def _wake(self, greet: bool = True) -> None:
+        self.asleep = False
+        self._last_active = self.clock()
+        log.info("woke up")
+        if greet and self.say is not None:
+            self.say(self.greeting())
+        self.replied()  # the first request doesn't need "Echo"
 
     # -- signals from outside ------------------------------------------------------------
     def arm(self) -> None:
@@ -64,10 +97,11 @@ class VoiceInput:
     def replied(self) -> None:
         """Echo just answered: allow a follow-up without the wake word for a few seconds."""
         self._awake_until = self.clock() + self.follow_up_seconds
+        self._last_active = self.clock()
 
     # -- listening -----------------------------------------------------------------------
-    def _transcribe(self) -> str | None:
-        clip = self.recorder.record()
+    def _transcribe(self, clip: AudioClip | None = None) -> str | None:
+        clip = clip if clip is not None else self.recorder.record()
         if clip is None:
             return None
         text = self.stt.transcribe(clip).strip()
@@ -84,8 +118,39 @@ class VoiceInput:
             log.info("joined a continued sentence: %r", text)
         return text
 
+    def _hear_asleep(self, clip: AudioClip | None = None) -> str | None:
+        """Asleep: only the wake phrase (checked offline) or the hotkey gets through."""
+        clip = clip if clip is not None else self.recorder.record()
+        if clip is None:
+            return None
+        if self._armed.is_set():  # hotkey while asleep: wake, and this sentence is for Echo
+            self._wake(greet=False)
+            return self._hear_awake(clip)
+        if self.wake_listener.heard(clip):
+            self._wake()
+        return None  # anything else: dropped, never sent anywhere
+
     def hear(self) -> str | None:
-        text = self._transcribe()
+        if self.asleep:
+            return self._hear_asleep()
+        clip = self.recorder.record()
+        if clip is None:
+            return None
+        quiet_for = self.clock() - self._last_active
+        if (self.can_sleep and quiet_for > self.idle_seconds and not self._armed.is_set()
+                and self.clock() > self._awake_until):
+            # Nobody has talked to Echo for a while: sleep BEFORE this sentence goes online.
+            self.sleep()
+            if self.say is not None:
+                self.say("I'm going offline. Say hey Echo, come online when you need me.")
+            return self._hear_asleep(clip)
+        return self._hear_awake(clip)
+
+    def _hear_awake(self, clip: AudioClip) -> str | None:
+        if (self.mode == "hotkey" and not self._armed.is_set()
+                and self.clock() > self._awake_until):
+            return None  # push-to-talk only: without the key, nothing is sent anywhere
+        text = self._transcribe(clip)
         if not text:
             return text
         if self.mode == "always":
@@ -107,6 +172,7 @@ class VoiceInput:
             log.debug("not addressed to Echo, ignored: %r", text)
             return None  # someone talking nearby: stay quiet
 
+        self._last_active = self.clock()
         if not request:  # just "Echo": answer, then take the next sentence as the request
             if self.say is not None:
                 self.say("Yes?")

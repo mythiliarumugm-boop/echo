@@ -39,7 +39,19 @@ copy .env.example .env      # add GROQ_API_KEY (free) and optionally OPENROUTER_
 .\.venv\Scripts\python.exe -m echo --text       # type instead (no mic needed)
 ```
 
-Say **"goodbye"**, or press Ctrl+C, to quit.
+Say **"goodbye"** to put Echo to sleep, and **"Echo, shut down"** (or Ctrl+C) to quit.
+
+### Hands-free: "Hey Echo, come online"
+```powershell
+.\.venv\Scripts\python.exe -m echo --install-startup     # start with Windows, asleep (+ Start menu)
+.\.venv\Scripts\python.exe -m echo --uninstall-startup   # undo
+.\.venv\Scripts\python.exe -m echo --background          # start now, no window, asleep
+```
+- **Asleep**: a small offline model on this PC listens only for **"Hey Echo, come online"**. Everything else is thrown away and **nothing is sent online**. Sentences longer than 4 seconds aren't even transcribed.
+- **Online**: Echo greets you. Talk normally: "Echo, …", or a follow-up right after a reply.
+- **Back to sleep**: say "goodbye" or "go offline", or leave it quiet for 10 minutes. **"Echo, shut down"** stops it completely.
+- **Ctrl+Alt+E** also wakes it (push-to-talk).
+- Needs the offline Whisper `base.en` model in `data/models/whisper/`. Without it, background Echo is push-to-talk only.
 
 | Key in `.env` | Used for | Cost |
 |---|---|---|

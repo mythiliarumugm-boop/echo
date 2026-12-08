@@ -194,8 +194,7 @@ folder = "data/accounts"   # Google sign-in files live here (git-ignored)
 # Password fields, payment pages, installs and security settings are never touched.
 #   "ask_each_step" - confirm every action
 #   "ask_risky"     - safe steps run on their own, risky ones ask
-#   "trusted_apps"  - fewer questions inside the apps below (the "ALWAYS ask" list above
-#                     still asks, in every app)
+#   "trusted_apps"  - like ask_risky inside the apps below; every step asks in other apps
 autonomy = "ask_risky"
 trusted_apps = ["notepad", "explorer", "winword", "chrome"]
 # Echo reads windows as text (button names, fields). Only when a window describes too

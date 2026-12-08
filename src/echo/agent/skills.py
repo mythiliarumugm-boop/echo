@@ -1,0 +1,271 @@
+"""Screen-control skills: look, click, type, press keys, scroll, switch window.
+
+They act on the numbered items from the latest look at the screen ("click [7]"). After
+any action the numbers may no longer match, so Echo must look again before using them:
+that keeps it from clicking on something that moved. Each call's risk comes from
+echo.agent.guard, so the ToolExecutor asks, refuses or runs it, and logs it.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Protocol
+
+from echo.agent.actions import Desktop, FocusLost, normalise_keys, parse_keys
+from echo.agent.guard import Guard
+from echo.agent.perception import Element, Screen, _quote
+from echo.skills.base import Risk, Skill, SkillRegistry
+
+MAX_TYPE = 5000  # characters per type_text call
+
+
+class ScreenReader(Protocol):
+    def read(self, hwnd: int | None = None) -> Screen: ...
+    def focused_is_password(self) -> bool: ...
+
+
+@dataclass
+class AgentSession:
+    """What Echo last saw, and whether those item numbers can still be trusted."""
+    reader: ScreenReader
+    desktop: Desktop
+    guard: Guard
+    screen: Screen | None = None
+    fresh: bool = False  # False after any action: look again before using item numbers
+
+    def look(self) -> Screen:
+        self.screen = self.reader.read()
+        self.fresh = True
+        return self.screen
+
+    def element(self, index: Any) -> Element | None:
+        if not self.fresh or self.screen is None or index is None:
+            return None
+        try:
+            return self.screen.element(int(index))
+        except (TypeError, ValueError):
+            return None
+
+    def problem(self, index: Any = None) -> str:
+        """Why Echo can't act right now, or can't use item `index` ('' = it can).
+        Every action needs a fresh look at the window that is actually in front."""
+        if self.screen is None:
+            return "Look at the screen first."
+        if self.desktop.foreground() != self.screen.hwnd:
+            self.fresh = False
+            return "A different window is in front now. Look at the screen again."
+        if not self.fresh:
+            return "The screen may have changed. Look at it again first."
+        if index is None:
+            return ""
+        element = self.element(index)
+        if element is None:
+            return f"There's no item [{index}] on the screen."
+        if not element.enabled:
+            return f"Item [{index}] is greyed out right now."
+        return ""
+
+    def done(self) -> None:
+        self.fresh = False
+
+    def interrupted(self, when: str) -> str:
+        """Another window came to the front mid-action: stop, and don't guess."""
+        self.fresh = False
+        return (f"Stopped {when}: another window came to the front (maybe you're using the "
+                "PC). Look at the screen again before doing anything else.")
+
+    @property
+    def app(self) -> str:
+        return self.screen.app if self.screen else "this app"
+
+
+def _schema(props: dict, required: list[str]) -> dict:
+    return {"type": "object", "properties": props, "required": required}
+
+
+ITEM = {"type": "integer", "description": "the item's number from look_at_screen, e.g. 7"}
+
+
+def register_agent_skills(registry: SkillRegistry, session: AgentSession) -> SkillRegistry:
+    guard = session.guard
+
+    def checked(rule):
+        """Run the guard only for actions that can happen: an action that will be refused
+        anyway (old screen, no such item) shouldn't first ask the user a question.
+        Blocked windows stay blocked either way."""
+        def risk_for(args: dict) -> tuple[Risk, str]:
+            if why := guard.window_block(session.screen):
+                return Risk.BLOCKED, why
+            if session.problem(args.get("element")):
+                return Risk.SAFE, ""  # the skill itself refuses, without acting
+            return rule(args)
+        return risk_for
+
+    # -- look ----------------------------------------------------------------------------
+    def look_at_screen() -> str:
+        screen = session.look()
+        text = screen.describe()
+        if why := guard.window_block(screen):
+            text += f"\n(Note: {why}.)"
+        elif screen.needs_screenshot:
+            text += "\n(This window shows very little as text.)"
+        return text
+
+    # -- click ---------------------------------------------------------------------------
+    def click_element(element: int, double: bool = False, right: bool = False) -> str:
+        if problem := session.problem(element):
+            return problem
+        target = session.element(element)
+        try:
+            session.desktop.click(session.screen.hwnd, *target.center, right=bool(right),
+                                  double=bool(double))
+        except FocusLost:
+            return session.interrupted("before clicking")
+        session.done()
+        how = "Double-clicked" if double else "Right-clicked" if right else "Clicked"
+        return f"{how} {target.describe()}. Look at the screen to check what changed."
+
+    def click_risk(args: dict) -> tuple[Risk, str]:
+        return guard.click(session.screen, session.element(args.get("element")))
+
+    def click_question(args: dict) -> str:
+        target = session.element(args.get("element"))
+        what = f"{target.role} {_quote(target.name, 60)}" if target else "that"
+        return f"Should I click the {what} in {session.app}?"
+
+    # -- type ----------------------------------------------------------------------------
+    def type_text(text: str, element: int | None = None, press_enter: bool = False) -> str:
+        text = str(text)
+        if len(text) > MAX_TYPE:
+            return f"That's too long to type in one go (over {MAX_TYPE} characters)."
+        if problem := session.problem(element):
+            return problem
+        target = session.element(element) if element is not None else None
+        if target is not None and not target.typable:
+            return f"Item [{element}] isn't somewhere I can type."
+        hwnd = session.screen.hwnd
+        try:
+            if target is not None:
+                session.desktop.click(hwnd, *target.center)  # put the cursor in the field
+            session.desktop.type_text(hwnd, text)
+            if press_enter:
+                session.desktop.press(hwnd, "enter")
+        except FocusLost as stop:
+            return session.interrupted(f"after typing {stop.done} of {len(text)} characters")
+        session.done()
+        where = f" into {target.describe()}" if target is not None else ""
+        return (f"Typed {len(text)} characters{where}{' and pressed Enter' if press_enter else ''}."
+                " Look at the screen to check.")
+
+    def type_risk(args: dict) -> tuple[Risk, str]:
+        element = session.element(args.get("element"))
+        focused_password = args.get("element") is None and session.reader.focused_is_password()
+        return guard.type(session.screen, element, focused_password, str(args.get("text", "")),
+                          bool(args.get("press_enter")))
+
+    def type_question(args: dict) -> str:
+        target = session.element(args.get("element"))
+        where = f" into {_quote(target.name, 40)}" if target and target.name else ""
+        enter = " and press Enter" if args.get("press_enter") else ""
+        return (f"Should I type {_quote(str(args.get('text', '')), 60)}{where}{enter} "
+                f"in {session.app}?")
+
+    # -- keys ----------------------------------------------------------------------------
+    def press_keys(keys: str) -> str:
+        try:
+            parse_keys(keys)
+        except ValueError as exc:
+            return f"I can't press that: {exc}."
+        if problem := session.problem():
+            return problem
+        try:
+            session.desktop.press(session.screen.hwnd, keys)
+        except FocusLost:
+            return session.interrupted("before pressing the keys")
+        session.done()
+        return f"Pressed {normalise_keys(keys)}. Look at the screen to check."
+
+    def keys_risk(args: dict) -> tuple[Risk, str]:
+        return guard.keys(session.screen, str(args.get("keys", "")))
+
+    def keys_question(args: dict) -> str:
+        return f"Should I press {normalise_keys(str(args.get('keys', '')))} in {session.app}?"
+
+    # -- scroll --------------------------------------------------------------------------
+    def scroll_screen(direction: str = "down", amount: int = 3,
+                      element: int | None = None) -> str:
+        direction = str(direction).lower().strip()
+        if direction not in ("up", "down", "left", "right"):
+            return "Scroll up, down, left or right."
+        if problem := session.problem(element):
+            return problem
+        if element is not None:
+            x, y = session.element(element).center
+        else:
+            left, top, right, bottom = session.screen.rect
+            x, y = (left + right) // 2, (top + bottom) // 2
+        clicks = max(1, min(int(amount), 20))
+        try:
+            session.desktop.scroll(session.screen.hwnd, x, y,
+                                   clicks if direction in ("up", "right") else -clicks,
+                                   horizontal=direction in ("left", "right"))
+        except FocusLost:
+            return session.interrupted("before scrolling")
+        session.done()
+        return f"Scrolled {direction}. Look at the screen to see what's there now."
+
+    # -- switch window -------------------------------------------------------------------
+    def focus_window(name: str) -> str:
+        found = session.desktop.find_window(str(name))
+        if found is None:
+            return f"I couldn't find an open window called {name}."
+        hwnd, title, _ = found
+        if not session.desktop.bring_to_front(hwnd):
+            return f"I couldn't bring {title} to the front."
+        session.done()
+        return f"Switched to {title}. Look at the screen to see it."
+
+    def focus_risk(args: dict) -> tuple[Risk, str]:
+        found = session.desktop.find_window(str(args.get("name", "")))
+        if found is None:
+            return Risk.SAFE, ""  # the skill says it couldn't find it
+        return guard.focus(found[1], found[2])
+
+    for skill in (
+        Skill("look_at_screen",
+              "Read the window in front: a numbered list of its buttons, fields, menus and "
+              "text. Do this before clicking or typing, and again after each action.",
+              look_at_screen, read_only=True),
+        Skill("click_element", "Click an item on the screen by its number from look_at_screen.",
+              click_element,
+              _schema({"element": ITEM,
+                       "double": {"type": "boolean", "description": "double-click"},
+                       "right": {"type": "boolean", "description": "right-click"}},
+                      ["element"]),
+              Risk.SAFE, click_question, risk_for=checked(click_risk)),
+        Skill("type_text",
+              "Type text into the window in front, or into a numbered text field. Never "
+              "used for passwords.",
+              type_text,
+              _schema({"text": {"type": "string"}, "element": ITEM,
+                       "press_enter": {"type": "boolean"}}, ["text"]),
+              Risk.SAFE, type_question, risk_for=checked(type_risk)),
+        Skill("press_keys", "Press a key or shortcut in the window in front, e.g. 'ctrl+s', "
+                            "'enter', 'tab', 'alt+left'.",
+              press_keys, _schema({"keys": {"type": "string"}}, ["keys"]),
+              Risk.SAFE, keys_question, risk_for=checked(keys_risk)),
+        Skill("scroll_screen", "Scroll the window in front (or a numbered item) up, down, left "
+                               "or right.",
+              scroll_screen,
+              _schema({"direction": {"type": "string",
+                                     "enum": ["up", "down", "left", "right"]},
+                       "amount": {"type": "integer", "description": "1-20, default 3"},
+                       "element": ITEM}, ["direction"]),
+              Risk.SAFE, risk_for=checked(lambda args: guard.scroll(session.screen))),
+        Skill("focus_window", "Bring an open window to the front by its title or app name, "
+                              "e.g. 'Notepad', 'Chrome', 'Word'.",
+              focus_window, _schema({"name": {"type": "string"}}, ["name"]),
+              Risk.SAFE, risk_for=focus_risk),
+    ):
+        registry.register(skill)
+    return registry

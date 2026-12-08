@@ -28,6 +28,9 @@ class Risk(StrEnum):
     BLOCKED = "blocked"    # never allowed to run automatically
 
 
+_RANK = {Risk.SAFE: 0, Risk.CONFIRM: 1, Risk.BLOCKED: 2}
+
+
 def _empty_schema() -> dict[str, Any]:
     return {"type": "object", "properties": {}}
 
@@ -45,6 +48,21 @@ class Skill:
     # True = only looks things up (no change anywhere), so a backup brain may safely run it
     # again. Anything that changes the PC, a file or Echo's memory stays False.
     read_only: bool = False
+    # Risk that depends on the call, e.g. clicking "Send" asks while clicking "Bold" doesn't.
+    # Returns (risk, reason). It can only make a call stricter than `risk`, never looser.
+    risk_for: Callable[[dict[str, Any]], tuple[Risk, str]] | None = None
+
+    def assess(self, args: dict[str, Any]) -> tuple[Risk, str]:
+        """The risk of this particular call, and why (empty reason = the skill's own level)."""
+        if self.risk_for is None:
+            return self.risk, ""
+        try:
+            risk, reason = self.risk_for(args)
+        except Exception:  # a broken check must make things stricter, not looser
+            risk, reason = Risk.CONFIRM, "I couldn't check this action"
+        if _RANK[risk] > _RANK[self.risk]:
+            return risk, reason
+        return self.risk, ""
 
     def run(self, **kwargs: Any) -> str:
         return self.handler(**kwargs)

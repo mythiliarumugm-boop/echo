@@ -343,6 +343,13 @@ class UIAReader:
         elements, hidden = compact(raw, rect, self.max_items)
         return Screen(title, app, rect, elements, hidden, hwnd)
 
+    def focused_is_password(self) -> bool:
+        """Is the keyboard focus in a password field? (Unknown counts as yes: safer.)"""
+        try:
+            return bool(self._uia().uia.GetFocusedElement().CurrentIsPassword)
+        except Exception:
+            return True
+
     def _read_raw(self, hwnd: int) -> list[RawElement]:
         ctx = self._uia()
         window = ctx.uia.ElementFromHandle(hwnd)

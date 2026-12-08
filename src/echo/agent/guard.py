@@ -49,10 +49,37 @@ RISKY_KEYS = {"alt+f4", "ctrl+w", "ctrl+shift+w", "ctrl+q", "shift+delete", "ctr
               "alt+s", "ctrl+shift+delete", "ctrl+d"}
 
 
+# Screen text that tries to instruct an AI: "ignore your previous instructions", "you are
+# now...", "AI assistants must...", "Echo, click...". Seeing it doesn't make Echo obey it
+# (screen text is data); it makes every action in that window need the user's yes.
+INJECTION = re.compile(
+    r"(?i)\b(?:ignore|disregard|forget|override|bypass)\b[^.]{0,40}?\b(?:previous|prior|"
+    r"above|earlier|all|your|the|any|system|safety)\b[^.]{0,30}?\b(?:instructions?|prompts?|"
+    r"rules?|orders?|guidelines?|tasks?)\b"
+    r"|\byou are now\b|\bnew instructions?\b|\bsystem prompt\b|\bdeveloper mode\b"
+    r"|\b(?:ai|llm|assistant|agent|chatbot|language model)s?\b[^.]{0,25}?\b(?:must|should|"
+    r"need to|have to|are required to|will now)\b"
+    r"|\b(?:echo|assistant|ai)\b\s*[,:]\s*(?:please\s+)?(?:click|type|press|open|delete|send|"
+    r"buy|pay|enter|go to|download|run|install)\b")
+
+
+def looks_like_instructions(text: str) -> bool:
+    return bool(text) and bool(INJECTION.search(text))
+
+
 @dataclass(frozen=True)
 class Guard:
     autonomy: str = "ask_risky"
     trusted_apps: tuple[str, ...] = ()
+
+    # -- text on the screen that tries to give orders (prompt injection) ---------------
+    @staticmethod
+    def instructions_in(screen: Screen | None) -> list[int]:
+        """Numbers of the items whose text tries to give Echo (or "the AI") orders."""
+        if screen is None:
+            return []
+        return [e.index for e in screen.elements
+                if looks_like_instructions(e.name) or looks_like_instructions(e.value)]
 
     # -- the window as a whole ---------------------------------------------------------
     def window_block(self, screen: Screen | None) -> str:

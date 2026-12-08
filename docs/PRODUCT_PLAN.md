@@ -1,7 +1,7 @@
 # Echo — Product Plan
 
 **E.C.H.O. — Enhanced Computer Helping Operator**
-Status: v0.4.0 (doing things on the PC) · Last updated: 2026-12-06
+Status: Phase 5 (desktop agent) built, v1.0 evaluation pending · Last updated: 2026-12-08
 
 ---
 

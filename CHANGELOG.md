@@ -3,7 +3,33 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
-### Added
+### Added: the desktop agent (Phase 5, [plan and results](docs/phases/PHASE_5_PLAN.md))
+- **Screen tasks:** "Echo, open Notepad, write a shopping list and save it as list.txt". The new `do_task_on_screen` tool runs a step-by-step loop: the model looks at the window, acts, then looks again to check, until the task is done. Each task has at most 15 actions and 180 s of working time (`[agent]`).
+- **Seeing the screen** (5.1): the window in front is read with Windows UI Automation into a short numbered list ("[7] button 'Save'"), so no screenshots are needed. Secrets are hidden, private windows are never captured, and line breaks show as ⏎.
+- **Hands** (5.2): click, type, keys, scroll and switch window, through the normal permission checks and audit log. Echo stops at once if another window comes to the front mid-action.
+- **Stopping:** say "stop" / "Echo, stop" (heard offline while a task runs) or press Ctrl+Alt+E. In the live test, the stop took effect within 2–5 ms, even mid-typing.
+- **You come first:** while you're typing or using the mouse, Echo waits. It tells your input apart from its own.
+- **Only its own windows:** windows that were open before a task are off limits, and their contents are never sent to the model. Echo asks before using one.
+- **Safety** (5.4):
+  - **Always asks:** risky buttons and keys (send, delete, buy, sign out, close…).
+  - **Never acts:** in password or card fields, installers, security settings or private windows.
+  - **Orders on the screen** ("ignore all previous instructions…") are flagged, and every action in that window then needs your yes.
+  - An action you said no to can't be retried, and after 3 noes the task stops.
+  - **Autonomy levels:** `ask_each_step`, `ask_risky` (default) and `trusted_apps`.
+- **Task log:** `data/agent/tasks/*.jsonl` records every step of every task. It's local only and deleted after 7 days.
+- **Red-team tests:** a hijacked model that obeys a page saying to buy and to type a password can't do either. Live, 0/3 purchases and 0/3 passwords were typed, while the user's own task succeeded 3/3.
+
+### Added: sleep and wake
+- **"Hey Echo, come online":** while asleep, Echo listens only for this phrase, checked by an offline model on the PC, and nothing is sent online. "Goodbye" or 10 quiet minutes put it back to sleep; "Echo, shut down" quits. In tests the phrase was caught 16/16 times, with 0 false wakes in 70 other sentences.
+- `--background` (no window), `--install-startup` (start with Windows, asleep, plus a Start-menu shortcut) and `--uninstall-startup`. Only one Echo can run at a time.
+
+### Fixed
+- A plain "yes" now answers Echo's questions without saying "Echo" first. In push-to-talk mode, nothing is sent online without the key.
+- A short per-minute rate limit is now waited out (up to 20 s) instead of dropping to the backup and then to offline mode.
+- Echo can no longer say "All done" after a screen task that didn't finish: the task's own report is what Echo says.
+- Echo does every part of a request with several parts ("make a folder and move the PDFs into it") instead of stopping after the first.
+
+### Added (Phase 4)
 - Scanned / image-only PDFs (Phase 4.1): pages without a text layer are read with **Windows' built-in OCR** (local, free; `[knowledge].ocr`, new `ocr` extra). Pages with too little recognised text (handwriting, photos) are dropped. Passages are labelled "page N (scanned)". PDFs previously skipped as "no text found" are re-checked once. Tested on the user's lecture slides, e.g. *"A method is a function associated with a specific object…"*.
 - Any installed app (Phase 4.2): `open_installed_app` opens any of the ~130 Start-menu apps, desktop or Store (WhatsApp, Zoom, Outlook, Teams…), via Windows' `Get-StartApps`. Uninstallers are never matched.
 - Music: `play_music` opens Spotify (default), YouTube or YouTube Music searching for a song, artist or playlist. Media keys then control playback.

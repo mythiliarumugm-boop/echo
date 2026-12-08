@@ -147,7 +147,8 @@ class Model:
         self.seen.append([dict(m) for m in messages])
         if self.clock is not None:
             self.clock.t += self.seconds
-        turn = self.turns.pop(0) if self.turns else [("finish_task", {"summary": "Done."})]
+        done = [("finish_task", {"summary": "Done.", "success": True})]
+        turn = self.turns.pop(0) if self.turns else done
         if callable(turn):
             turn = turn()
         if isinstance(turn, str):
@@ -195,7 +196,7 @@ NOTEPAD_TASK = [
     [("look_at_screen", {}), ("press_keys", {"keys": "ctrl+s"})],
     [("look_at_screen", {}), ("type_text", {"text": "list.txt", "press_enter": True})],
     [("look_at_screen", {})],
-    [("finish_task", {"summary": "Saved list.txt in Notepad."})],
+    [("finish_task", {"summary": "Saved list.txt in Notepad.", "success": True})],
 ]
 
 
@@ -445,3 +446,23 @@ def test_the_app_offers_one_task_skill_not_the_raw_screen_controls():
     build_agent(Settings(), registry, policy, brain, SimpleNamespace(), mouth, TaskControl())
     assert "do_task_on_screen" in registry
     assert "type_text" not in registry and "click_element" not in registry
+
+
+def test_click_a_field_then_type_and_refusals_dont_use_up_the_budget():
+    world = World([screen("main.py - VS Code", "code", hwnd=VSCODE)], front=VSCODE)
+    a = build([
+        [("open_app", {"app": "notepad"})],
+        [("look_at_screen", {}), ("click_element", {"element": 1}), ("press_keys", {"keys": "end"}),
+         ("type_text", {"text": "hi"}), ("press_keys", {"keys": "ctrl+s"})],  # 4th: refused
+        [("click_element", {"element": 1})],                                  # refused
+        [("finish_task", {"summary": "Typed hi.", "success": True})],
+    ], world)
+    assert a.run("notepad").startswith("Task finished (4 steps)")
+    assert world.calls == [("click", NEW_NOTEPAD), ("press", NEW_NOTEPAD, "end"),
+                           ("type", NEW_NOTEPAD, "hi")]
+
+
+def test_only_an_explicit_success_counts_as_finished():
+    world = World([screen("main.py - VS Code", "code", hwnd=VSCODE)], front=VSCODE)
+    a = build([[("finish_task", {"summary": "I couldn't find the field."})]], world)
+    assert a.run("x").startswith("Task not finished (0 steps): I couldn't find the field.")

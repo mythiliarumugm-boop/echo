@@ -103,6 +103,10 @@ class Element:
         return text
 
 
+# The window frame's own controls: every window has them, so they say nothing about it.
+TITLE_BAR = {"system", "minimize", "maximize", "restore", "close", "minimise", "maximise"}
+
+
 @dataclass(frozen=True)
 class Screen:
     title: str
@@ -124,7 +128,9 @@ class Screen:
     @property
     def needs_screenshot(self) -> bool:
         """True when the window explains too little of itself (canvas apps, some games)."""
-        return sum(1 for e in self.elements if e.name or e.role in TYPABLE) < 3
+        useful = [e for e in self.elements
+                  if (e.name or e.role in TYPABLE) and e.name.lower() not in TITLE_BAR]
+        return len(useful) < 3
 
     def describe(self) -> str:
         lines = [f"Window: {_quote(self.title, 100)} (app: {self.app or 'unknown'})",
@@ -143,7 +149,9 @@ def _inside(inner: tuple[int, int, int, int], outer: tuple[int, int, int, int],
 
 
 def _clean(text: str) -> str:
-    return redact(" ".join(str(text or "").split()))
+    """One line. Line breaks show as ⏎ so Echo can check what it typed ("milk⏎eggs")."""
+    lines = [" ".join(line.split()) for line in str(text or "").splitlines()]
+    return redact("⏎".join(lines).strip("⏎"))
 
 
 def _looks_like_key(token: str) -> bool:

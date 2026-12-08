@@ -146,3 +146,17 @@ def test_private_windows_are_never_screenshotted(tmp_path):
         assert not private_title(title), title
     screen = Screen(".env - echo - Visual Studio Code", "code", WINDOW)
     assert capture(screen, tmp_path) is None and not list(tmp_path.iterdir())
+
+
+def test_a_window_showing_only_its_title_bar_counts_as_unreadable():
+    bar = [el(BUTTON, name, (10 + i * 60, 5, 60 + i * 60, 25))
+           for i, name in enumerate(["System", "Minimize", "Maximize", "Close"])]
+    elements, _ = compact(bar, WINDOW)
+    assert len(elements) == 4
+    assert Screen("Echo live test", "python", WINDOW, elements).needs_screenshot
+
+
+def test_line_breaks_stay_visible_in_what_echo_reads():
+    elements, _ = compact([el(EDIT, "Notes", (10, 10, 300, 200), value="milk\r\neggs\n")],
+                          WINDOW)
+    assert elements[0].value == "milk⏎eggs"

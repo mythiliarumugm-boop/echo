@@ -17,6 +17,8 @@ from echo.agent.perception import Element, Screen, _quote
 from echo.skills.base import Risk, Skill, SkillRegistry
 
 MAX_TYPE = 5000  # characters per type_text call
+# Actions after a look that may still be followed by typing or keys (no item number).
+MAX_WITHOUT_LOOK = 2
 
 
 class ScreenReader(Protocol):
@@ -32,6 +34,8 @@ class AgentSession:
     guard: Guard
     screen: Screen | None = None
     fresh: bool = False  # False after any action: look again before using item numbers
+    since_look: int = 99  # actions since the last look
+    actions: int = 0      # actions carried out (refused ones don't count)
     # During a task (rule 7): windows that existed before it are off limits unless the
     # user agrees to one. None = no task running, no restriction.
     existing: set[int] | None = None
@@ -41,11 +45,13 @@ class AgentSession:
     def begin_task(self) -> None:
         self.existing = set(self.desktop.all_windows())
         self.allowed = set()
-        self.screen, self.fresh = None, False
+        self.screen = None
+        self.stale()
 
     def end_task(self) -> None:
         self.existing, self.allowed = None, set()
-        self.screen, self.fresh = None, False
+        self.screen = None
+        self.stale()
 
     def owns(self, hwnd: int) -> bool:
         """May Echo act in this window? Yes if no task is running, the task opened it, or
@@ -58,7 +64,7 @@ class AgentSession:
             # One of the user's own windows: don't even pass its contents to the model.
             self.screen = Screen(self.screen.title, self.screen.app, self.screen.rect,
                                  hwnd=self.screen.hwnd)
-        self.fresh = True
+        self.fresh, self.since_look = True, 0
         return self.screen
 
     def element(self, index: Any) -> Element | None:
@@ -71,18 +77,22 @@ class AgentSession:
 
     def problem(self, index: Any = None) -> str:
         """Why Echo can't act right now, or can't use item `index` ('' = it can).
-        Every action needs a fresh look at the window that is actually in front."""
+        Item numbers are only good right after a look. Typing or keys without an item
+        may follow up to MAX_WITHOUT_LOOK actions (click a field, press End, type) in the
+        same window; after that, look again."""
         if self.screen is None:
             return "Look at the screen first."
         if self.desktop.foreground() != self.screen.hwnd:
-            self.fresh = False
+            self.stale()
             return "A different window is in front now. Look at the screen again."
         if not self.owns(self.screen.hwnd):
             return NOT_OURS
+        if index is None:
+            if self.since_look > MAX_WITHOUT_LOOK:
+                return "The screen may have changed. Look at it again first."
+            return ""
         if not self.fresh:
             return "The screen may have changed. Look at it again first."
-        if index is None:
-            return ""
         element = self.element(index)
         if element is None:
             return f"There's no item [{index}] on the screen."
@@ -91,11 +101,18 @@ class AgentSession:
         return ""
 
     def done(self) -> None:
+        """An action happened: item numbers may be out of date now."""
         self.fresh = False
+        self.since_look += 1
+        self.actions += 1
+
+    def stale(self) -> None:
+        """The screen may have changed under us: look again before any action."""
+        self.fresh, self.since_look = False, 99
 
     def interrupted(self, when: str, why: FocusLost | None = None) -> str:
         """Another window came to the front mid-action, or the user said stop."""
-        self.fresh = False
+        self.stale()
         if isinstance(why, Stopped):
             return f"Stopped {when}: the user said stop. Do nothing else."
         return (f"Stopped {when}: another window came to the front (maybe you're using the "
@@ -142,7 +159,8 @@ def register_agent_skills(registry: SkillRegistry, session: AgentSession) -> Ski
         if why := guard.window_block(screen):
             text += f"\n(Note: {why}.)"
         elif screen.needs_screenshot:
-            text += "\n(This window shows very little as text.)"
+            text += ("\n(This window shows little or nothing besides its title bar, so I "
+                     "can't see where to type or click. Don't act in it blindly.)")
         return text
 
     # -- click ---------------------------------------------------------------------------

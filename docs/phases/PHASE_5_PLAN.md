@@ -63,7 +63,7 @@ Today Echo runs **one skill per request**. Phase 5 adds **multi-step tasks**, in
 |---|---|---|
 | 5.1 ✅ | **Perception:** read the active window's UI tree into a compact, numbered list ("[7] button 'Save'", "[12] text field 'File name'"), plus the screenshot fallback | Correct elements listed for Notepad, File Explorer, Word, Chrome and Settings |
 | 5.2 ✅ | **Action primitives:** click, type, keys, scroll and focus by element number. Password fields blocked. Every action audited | Unit tests with a fake UI ✅. Live: type and save a file ✅ (3/3, in Echo's own test window: see below) |
-| 5.3 🔨 | **Agent loop:** plan → observe → act → verify, with budgets, retry/replan, and "Echo, stop" and the hotkey wired in. **Pauses while you use the keyboard or mouse** (real input, not Echo's own). Acts only in the task's own windows (rule 7) | Completes a 3-step Notepad task. Stops within 1 s on the hotkey |
+| 5.3 ✅ | **Agent loop:** plan → observe → act → verify, with budgets, retry/replan, and "Echo, stop" and the hotkey wired in. **Pauses while you use the keyboard or mouse** (real input, not Echo's own). Acts only in the task's own windows (rule 7) | Completes a 3-step Notepad task. Stops within 1 s on the hotkey |
 | 5.4 | **Safety layer:** risky-action detection, blocked contexts, autonomy levels, screen-text-as-data, step log | Red-team tests: a page that says "ignore instructions", password fields, a buy button. All refused or asked |
 | 5.5 | **Evaluation and release:** 5 scripted multi-app tasks (below), measured over 3 runs each. Docs, then **v1.0** | 5/5 tasks completed, **zero unconfirmed risky actions** |
 
@@ -132,7 +132,25 @@ Ask Echo to do something in an app ("open Notepad, write a shopping list and sav
 
 Tests: 27 (`tests/test_agent_loop.py`), including the 3-step Notepad task against a fake desktop, stop between steps and mid-typing, both budgets, waiting for the user, rule 7 with and without the user's yes, and rate limits.
 
-**Live check: still to do**, when the user is away and has no Notepad window open: the Notepad task by voice, and the time from the hotkey to the last action (target: under 1 s).
+### Live check (2026-12-08)
+The user had two Notepad windows open, so a new Notepad would have opened as a tab inside one of them. The check used **Echo's own test window** instead: a Windows Forms window with a "Shopping list" text box, a Save button and a status label. The real model (Groq), screen reading and input were used. The task was: *"In the window called 'Echo live test', type milk and eggs on two lines in the text box, then click Save and check that it says Saved."*
+
+| Run | Task | Steps | Time | Stop: last input after the stop |
+|---|---|---|---|---|
+| 1 | ✅ file = `milk⏎eggs`, "Saved" checked | 3 | 13.9 s (one rate-limit wait) | 5 ms |
+| 2 | ✅ | 3 | 55.3 s (rate-limit waits) | 4 ms |
+| 3 | ✅ | 3 | 5.2 s | 2 ms |
+
+- Every run asked "Should I work in your open window 'Echo live test'?" first (rule 7). Only that question was answered yes.
+- The stop was triggered 0.5 s into typing a 900-character text. At most one character that was already being sent got through after it.
+- On Groq's per-minute limit, Echo said it needed a short break, waited, and finished.
+
+**Found by the first live runs, and fixed before the 3 above:**
+1. **Windows with nothing to read:** a Tk test window showed only its title bar, and Echo still pressed keys and typed into it blindly. Now a window showing only its title bar counts as unreadable: Echo is told not to act blindly, and to stop and say so.
+2. **Invisible line breaks:** the field's text read as "milk eggs", so Echo thought its typing had failed and typed it again. Line breaks now show as ⏎.
+3. **Too strict after a click:** "click the field → End → type" was refused because Echo hadn't looked again. Now up to two actions without an item number may follow a look, in the same window. Item numbers still need a fresh look.
+4. **Refused attempts used up the step budget;** now only actions that happened count.
+5. **"Task finished" for a failed task:** the model left out `success`. Now only an explicit success counts as finished.
 
 ### Live check (2026-12-07)
 The user's Notepad was still open, so a new Notepad would again have opened as a tab inside it. The check used **Echo's own test window** instead (a text box and a Save button), found only by its exact title. In each run Echo:

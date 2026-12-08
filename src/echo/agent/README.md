@@ -9,7 +9,9 @@ Plan: [docs/phases/PHASE_5_PLAN.md](../../../docs/phases/PHASE_5_PLAN.md). Try i
 | `perception.py` ✅ | Read the active window (UI Automation) into a numbered list for the model; hide secrets; screenshot fallback (never for private windows) |
 | `planner.py` | Turn a goal ("file my receipts from Downloads into the Expenses folder") into steps |
 | `loop.py` | Observe → plan → act → verify, with a hard step budget and a stop/kill word |
-| `skills/` | Screen-control skills (`click`, `type_text`, `press_keys`, `focus_window`) registered in the normal `SkillRegistry` |
+| `actions.py` ✅ | The hands: mouse, keys, typing, scrolling, switching windows. Stop (`FocusLost`) if the window Echo looked at is no longer in front |
+| `guard.py` ✅ | Safe / ask / blocked for each screen action (risky buttons and keys, password and card fields, private, installer and security windows, autonomy levels) |
+| `skills.py` ✅ | `look_at_screen`, `click_element`, `type_text`, `press_keys`, `scroll_screen`, `focus_window`, registered in the normal `SkillRegistry` |
 
 ## Rules this package must follow
 

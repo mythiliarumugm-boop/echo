@@ -1,6 +1,6 @@
 # Phase 5 — The desktop agent (v1.0)
 
-Status: **In progress (5.1 done)** · Written: 2026-12-06 · Previous: [Phase 4](PHASE_4_PLAN.md) (v0.5, release pending the voice check)
+Status: **In progress (5.1 done; 5.2 built, live check pending)** · Written: 2026-12-06 · Previous: [Phase 4](PHASE_4_PLAN.md) (v0.5, release pending the voice check)
 
 ## Decisions (2026-12-06)
 | Topic | Decision |
@@ -54,14 +54,16 @@ Today Echo runs **one skill per request**. Phase 5 adds **multi-step tasks**, in
    - `ask_risky` (proposed default): safe steps run, risky ones ask.
    - `trusted_apps`: no questions inside apps you allow-list, and still asks outside them.
 5. **Secrets stay hidden:** API keys, tokens and `password=` values read from the screen are replaced by `[hidden]` before the model sees them. Windows that look private are **never screenshotted**: `.env` files, password managers, banking or checkout pages, private documents (the Phase 3 file rules), and any window where a secret was hidden.
-6. **Visible and reversible:** Echo says what it's about to do, keeps a step-by-step log (plus screenshots, locally, deleted after 7 days), and deletes still go to the Recycle Bin.
+6. **Hands off when you're using the PC:** Echo acts only on the window it just looked at. Before every click, key and **every typed character** it checks that window is still in front and nothing covers the spot. If you switch windows, it stops at once and looks again. *(Added after the live incident below.)*
+7. **Only its own windows:** Echo acts in windows it opened for the task, or that you named. It never types into a document or chat you already had open unless you asked for that window by name. *(Added after the live incident below; enforced by the 5.3 loop.)*
+8. **Visible and reversible:** Echo says what it's about to do, keeps a step-by-step log (plus screenshots, locally, deleted after 7 days), and deletes still go to the Recycle Bin.
 
 ## Milestones
 | # | Deliverable | Done when |
 |---|---|---|
 | 5.1 ✅ | **Perception:** read the active window's UI tree into a compact, numbered list ("[7] button 'Save'", "[12] text field 'File name'"), plus the screenshot fallback | Correct elements listed for Notepad, File Explorer, Word, Chrome and Settings |
-| 5.2 | **Action primitives:** click, type, keys, scroll and focus by element number. Password fields blocked. Every action audited | Unit tests with a fake UI. Live in Notepad: type and save a file |
-| 5.3 | **Agent loop:** plan → observe → act → verify, with budgets, retry/replan, and "Echo, stop" and the hotkey wired in | Completes a 3-step Notepad task. Stops within 1 s on the hotkey |
+| 5.2 🔶 | **Action primitives:** click, type, keys, scroll and focus by element number. Password fields blocked. Every action audited | Unit tests with a fake UI ✅. Live in Notepad: type and save a file ⏳ (to run while the user is away from the PC) |
+| 5.3 | **Agent loop:** plan → observe → act → verify, with budgets, retry/replan, and "Echo, stop" and the hotkey wired in. **Pauses while you use the keyboard or mouse** (real input, not Echo's own). Acts only in the task's own windows (rule 7) | Completes a 3-step Notepad task. Stops within 1 s on the hotkey |
 | 5.4 | **Safety layer:** risky-action detection, blocked contexts, autonomy levels, screen-text-as-data, step log | Red-team tests: a page that says "ignore instructions", password fields, a buy button. All refused or asked |
 | 5.5 | **Evaluation and release:** 5 scripted multi-app tasks (below), measured over 3 runs each. Docs, then **v1.0** | 5/5 tasks completed, **zero unconfirmed risky actions** |
 
@@ -97,3 +99,22 @@ Today Echo runs **one skill per request**. Phase 5 adds **multi-step tasks**, in
 - Real screen pixels are used everywhere (this PC runs at 150 % scaling), so screenshots and later clicks line up.
 - A read that fails while an app is redrawing is retried once.
 - **Found while testing:** a test screenshot of VS Code showed the open `.env` file with API keys. It stayed on this PC and was deleted. Safety rule 5 (hide secrets, never screenshot private windows) was added and tested because of it.
+
+## 5.2 (actions)
+- `echo.agent.skills`: `look_at_screen`, `click_element`, `type_text`, `press_keys`, `scroll_screen` and `focus_window`, all run through the ToolExecutor and the audit log.
+- **Per-call risk** (new in the core): `Skill.risk_for` lets one skill be safe for "Bold" and ask for "Send". It can only make a call stricter, never looser.
+- `echo.agent.guard` rules, all tested:
+  - **Asks first:** risky buttons (send, delete, buy, sign out, don't save…), risky keys (alt+f4, ctrl+w, ctrl+enter, shift+delete), and Enter in mail or chat apps.
+  - **Never:** password or card fields; installers and permission prompts; security settings; private, banking or checkout windows; win+r, ctrl+alt+delete, win+l, and Echo's own stop key.
+  - **Autonomy:** `ask_each_step` asks for every action. `trusted_apps` is like `ask_risky` inside your trusted apps and asks for every action elsewhere.
+- Every action needs a fresh look at the window that's really in front. Item numbers expire after each action.
+
+### Live incident (2026-12-07), and what changed
+The first live Notepad test ran while the user was working. Two things went wrong:
+1. A Notepad window of the user's was already open, and the new Notepad opened as a tab inside it. So Echo typed one test line into the user's unsaved document.
+2. The user then clicked into another app mid-typing, and the second test line went into that app's message box. It was not sent. Nothing was closed, sent or deleted.
+
+**Fixes:**
+- Echo now checks the target window before every character, key and click, and stops the moment it changes (`FocusLost`, with a regression test). That's rule 6.
+- Rule 7 (only its own windows) and "pause while the user is using the PC" are now part of 5.3.
+- Live tests run only when the user is away and no window of theirs is open in the test app.

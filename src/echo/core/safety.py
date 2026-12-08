@@ -22,9 +22,10 @@ class PermissionPolicy:
         self._confirm = confirm
 
     def allows(self, skill: Skill, args: dict[str, Any]) -> bool:
-        if skill.risk is Risk.BLOCKED:
+        risk, _ = skill.assess(args)
+        if risk is Risk.BLOCKED:
             return False
-        if skill.risk is Risk.CONFIRM:
+        if risk is Risk.CONFIRM:
             if self._confirm is None:
                 return False
             return bool(self._confirm(self.describe(skill, args)))

@@ -32,3 +32,18 @@ Status: **Built; release waiting for the user's voice check** · Started: 2026-1
 1. **Voice:** "Echo, what time is it?". Background talk ignored. A follow-up without "Echo". "Echo" alone → "Yes?". Ctrl+Alt+E while Echo talks stops it.
 2. **Google:** follow `docs/SETUP_GOOGLE.md`, then `python -m echo.accounts status`.
 3. **OCR re-index:** run `python -m echo.knowledge ingest` with a few apps closed.
+
+## Addition (2026-12-07): sleep and wake, "Hey Echo, come online"
+The user wanted Echo to start by voice without listening to everything in the background.
+- **Asleep:** a small offline model on this PC (Whisper `base.en`, int8, 2 threads) checks each short sentence for **"Hey Echo, come online"**. Everything else is dropped and **nothing is sent online**. Sentences over 4 s are skipped without being transcribed. Nothing heard while asleep is written to the log.
+- **Online:** a greeting, then normal Phase 4 listening. **"goodbye"** or **"go offline"** puts Echo back to sleep (the conversation is saved). 10 quiet minutes also put it to sleep, and the next sentence is checked offline first. **"Echo, shut down"** quits.
+- **Privacy fixes found on the way:** hotkey-only mode used to transcribe every sentence online and then drop the ones without the key; now nothing is sent without it. Echo's yes/no questions now accept a plain "yes" in wake-word mode (before, the "yes" was ignored unless it started with "Echo").
+- **Background:** `python -m echo --background` runs with no window, one copy at a time. `--install-startup` starts it with Windows and adds a Start menu entry.
+
+| Engine tried for the wake check | Result |
+|---|---|
+| Windows' built-in recognizer, phrase grammar | 10/16 caught on clean synthetic voices. "Echo" alone in the user's voice: 3/6. Rejected |
+| Vosk | Package install not permitted in this session |
+| **Offline Whisper base.en** (already on the PC; 2.5 MB of missing files downloaded) | **16/16 caught, 0 false wakes in 70 other sentences** (all 30 of the user's recordings included). ~1.1 s per check |
+
+Live check (no speaking): background start → "ready and asleep" in ~20 s. A second copy refuses to start. Still to check by voice: the user's own "Hey Echo, come online".

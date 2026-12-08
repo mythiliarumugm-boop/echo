@@ -179,6 +179,13 @@ mode = "both"
 follow_up_seconds = 8          # after Echo answers, you can reply without saying "Echo"
 hotkey = "ctrl+alt+e"          # press: Echo stops talking and listens to you ("E" for Echo).
                                # If another app already uses it, Echo picks a free backup.
+# Sleep and wake. While asleep, ONLY "Hey Echo, come online" wakes Echo, and it is
+# checked on this PC by a small offline Whisper model: nothing is sent online while asleep.
+# "goodbye" / "go offline" = back to sleep; "Echo, shut down" = quit.
+offline_wake = true
+wake_model_path = "data/models/whisper/models--Systran--faster-whisper-base.en"
+start_asleep = false           # python -m echo --background always starts asleep
+idle_minutes = 10              # no request for this long: back to sleep by itself
 
 [accounts]
 # Calendar and email. Reading is free; sending email and adding events always ask first.

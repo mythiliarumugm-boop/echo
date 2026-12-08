@@ -132,6 +132,12 @@ class ListenConfig:
                                    "eko", "ekko", "ecko", "eco")
     follow_up_seconds: float = 8.0  # after a reply, no wake word needed for this long
     hotkey: str = "ctrl+alt+e"  # push-to-talk, and stop Echo mid-sentence ("E" for Echo)
+    # Sleep: "Hey Echo, come online" is checked ON THIS PC (offline Whisper base.en);
+    # while asleep nothing is sent to the online speech service.
+    offline_wake: bool = True
+    wake_model_path: str = "data/models/whisper/models--Systran--faster-whisper-base.en"
+    start_asleep: bool = False   # python -m echo --background always starts asleep
+    idle_minutes: float = 10.0   # back to sleep after this long without a request
 
 
 @dataclass(frozen=True)

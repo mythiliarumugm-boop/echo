@@ -10,6 +10,7 @@ from __future__ import annotations
 import dataclasses
 import logging
 import os
+import threading
 from pathlib import Path
 
 from echo.brain.base import Brain
@@ -20,7 +21,7 @@ from echo.config import PROJECT_ROOT, Settings, resolve_path
 from echo.core.conversation import Conversation
 from echo.core.executor import ToolExecutor
 from echo.core.notices import ServiceNotices
-from echo.core.orchestrator import Assistant
+from echo.core.orchestrator import Assistant, greeting
 from echo.core.safety import PermissionPolicy
 from echo.errors import ConfigError
 from echo.skills.base import SkillRegistry
@@ -51,12 +52,44 @@ def build_channels(
     listen = settings.listen
     ears = VoiceInput(recorder, stt, settings.audio.continuation_wait,
                       settings.audio.max_continuations, mode=listen.mode,
-                      wake_words=listen.wake_words, follow_up_seconds=listen.follow_up_seconds)
+                      wake_words=listen.wake_words, follow_up_seconds=listen.follow_up_seconds,
+                      wake_listener=build_wake_listener(settings),
+                      start_asleep=listen.start_asleep, idle_seconds=listen.idle_minutes * 60,
+                      greeting=lambda: f"{greeting()}. {name} is online. How can I help?")
     mouth = VoiceOutput(tts, name)
     ears.say = mouth.say  # "Echo?" -> "Yes?"
     if listen.mode in ("hotkey", "both") and listen.hotkey and os.name == "nt":
         start_hotkey(listen.hotkey, ears, mouth)
     return ears, mouth
+
+
+def build_wake_listener(settings: Settings):
+    """The offline "Hey Echo, come online" check, or None (then Echo never sleeps)."""
+    listen = settings.listen
+    if not listen.offline_wake or listen.mode == "always":
+        return None
+    from echo.speech.wake_phrase import OfflineWakeListener, resolve_model_dir
+
+    path = Path(listen.wake_model_path)
+    model_dir = resolve_model_dir(path if path.is_absolute() else PROJECT_ROOT / path)
+    if model_dir is None:
+        log.warning("sleep mode off: no offline Whisper model at %s", path)
+        return None
+    try:
+        from echo.speech.stt.local_whisper import LocalWhisperSpeechToText
+    except ImportError:
+        log.warning("sleep mode off: run pip install -e .[speech]")
+        return None
+    stt = LocalWhisperSpeechToText(model_dir, "en", prompt=None, threads=2)
+
+    def preload() -> None:  # ~1 s; done in the background so start-up isn't slower
+        try:
+            stt._load()
+        except Exception as exc:
+            log.warning("offline wake model failed to load: %s", exc)
+
+    threading.Thread(target=preload, name="wake-model", daemon=True).start()
+    return OfflineWakeListener(stt)
 
 
 def build_tts(settings: Settings):

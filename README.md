@@ -2,7 +2,7 @@
 
 A voice-first AI assistant for Windows. You talk, Echo listens, thinks with a cloud LLM (with offline fallbacks), acts through skills, remembers what matters to you, and answers out loud. The long-term goal is an assistant that can safely operate your desktop on its own.
 
-> **Status: v0.4.0, doing things on the PC.** Echo now works with your files where they are and controls your PC, asking first before anything that changes or could lose data. See the [roadmap](docs/PRODUCT_PLAN.md#8-roadmap).
+> **Status: the desktop agent (Phase 5) is built; v1.0 follows its final evaluation.** Echo now sleeps until "Hey Echo, come online", and can carry out whole tasks in your apps by looking at the screen, typing and clicking. It asks first before anything risky. See the [roadmap](docs/PRODUCT_PLAN.md#8-roadmap).
 
 ## What Echo can do
 
@@ -20,6 +20,7 @@ A voice-first AI assistant for Windows. You talk, Echo listens, thinks with a cl
 | "Turn the volume down" · "Next song" · "Brightness to 60" | Volume, media and brightness |
 | "Open VS Code" · "Switch to Chrome" · "Show the desktop" · "Take a screenshot" | Apps and windows |
 | "Close Word" · "Lock my computer" · "Go to sleep" | **Asks first** |
+| "Open Notepad, write a shopping list with milk and eggs, and save it as list.txt" | **Does it on the screen**, step by step, checking each step. Say "stop" or press Ctrl+Alt+E to stop it ([how it stays safe](#screen-tasks)) |
 
 Echo also:
 - **keeps listening** if you pause mid-sentence ("call Arjun and…").
@@ -53,6 +54,16 @@ Say **"goodbye"** to put Echo to sleep, and **"Echo, shut down"** (or Ctrl+C) to
 - **Ctrl+Alt+E** also wakes it (push-to-talk).
 - Needs the offline Whisper `base.en` model in `data/models/whisper/`. Without it, background Echo is push-to-talk only.
 
+### Screen tasks
+Ask Echo to do something in an app, and it works through it on the screen: it looks at the window, acts, then looks again to check.
+- **Stop it any time:** say **"stop"** or press **Ctrl+Alt+E**.
+- **You come first:** while you're typing or using the mouse, Echo waits.
+- **Your open windows are off limits:** Echo only works in windows it opened for the task. It asks before using one you already had open.
+- **Asks first:** sending, deleting, buying, closing and similar steps. Text on a page that tries to give Echo orders makes it ask before *every* step in that window.
+- **Never:** password or card fields, installers, security settings, private or banking windows.
+- **Limits:** at most 15 actions and 3 minutes per task. Every step is logged locally in `data/agent/tasks/` and deleted after 7 days.
+- Settings are in `[agent]`, e.g. `autonomy = "ask_each_step"` to approve every single step.
+
 | Key in `.env` | Used for | Cost |
 |---|---|---|
 | `GROQ_API_KEY` (from console.groq.com, starts with `gsk_`) | Speech recognition and the main brain | Free tier |
@@ -84,6 +95,7 @@ Settings live in [config/settings.toml](config/settings.toml), and every option 
 - **Stays on your PC:** saved facts, conversation summaries and the document index (`data/echo.db`), your eval recordings (`data/eval/`) and the log (`logs/`). All of it is git-ignored.
 - **Sent to the cloud:** your voice recordings, to Groq for speech recognition (or nothing, if local Whisper is used). Your question plus the **few relevant passages** of your facts, documents or past conversations, to the language model. Free models may log prompts, so don't index highly sensitive files.
 - **Echo only sees the folders you allow** (Downloads, Documents, Desktop, Screenshots by default). The Echo project folder and **private files are always hidden**: IDs, visa, transcripts, medical, finance and resumes, detected by file name and by filled-in fields like "Date of birth: …". They're never read or indexed, and Echo tells you when a file is private.
+- **Screen tasks:** Echo reads the task's own windows as text (Windows UI Automation) and sends that text to the language model, with secrets hidden. It doesn't send screenshots, and it never reads windows you had open before the task unless you say yes.
 - **Nothing changes without a yes.** Deleting, moving and renaming files, closing apps, locking and sleeping all ask you first. Deletes go to the Recycle Bin, and every action is written to the log.
 
 ## Repository layout

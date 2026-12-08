@@ -427,7 +427,9 @@ def build_agent(settings: Settings, registry: SkillRegistry, policy: PermissionP
         if (skill := registry.get(name)) is not None:
             tools.register(skill)
     loop = AgentLoop(chat, ToolExecutor(tools, policy), tools, session, control,
-                     Budget(cfg.max_steps, float(cfg.max_seconds)), say=mouth.say)
+                     Budget(cfg.max_steps, float(cfg.max_seconds)), say=mouth.say,
+                     log_folder=resolve_path(cfg.screenshots_folder).parent / "tasks",
+                     keep_days=cfg.keep_screenshots_days)
 
     listener = None
     recorder = getattr(ears, "recorder", None)

@@ -226,5 +226,8 @@ class OpenAIBrain:
                 tools_run.append(call.function.name)
                 self._last_tools = set(tools_run)
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": result})
+                skill = self.registry.get(call.function.name)
+                if skill is not None and skill.final_reply:
+                    return result  # its own words: the model can't turn "not done" into "done"
 
         return "Sorry, that request needed more steps than I'm allowed to take."

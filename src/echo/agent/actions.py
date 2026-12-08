@@ -10,6 +10,7 @@ from __future__ import annotations
 import ctypes
 import ctypes.wintypes as wt
 import time
+from collections.abc import Callable
 from typing import Protocol
 
 from echo.agent.perception import app_name, make_dpi_aware, window_title
@@ -69,6 +70,14 @@ class FocusLost(Exception):
         self.done = done  # characters typed before stopping
 
 
+class Stopped(FocusLost):
+    """The user said "Echo, stop" or pressed the hotkey: stop mid-action."""
+
+    def __init__(self, done: int = 0) -> None:
+        Exception.__init__(self, f"stopped after {done}")
+        self.done = done
+
+
 class Desktop(Protocol):
     """Every move takes the window Echo looked at (`hwnd`) and raises FocusLost instead of
     acting if that window isn't in front, or (for clicks) another window covers the spot."""
@@ -81,6 +90,8 @@ class Desktop(Protocol):
                horizontal: bool = False) -> None: ...
     def type_text(self, hwnd: int, text: str) -> None: ...
     def press(self, hwnd: int, keys: str) -> None: ...
+    def all_windows(self) -> set[int]: ...  # every top-level window that exists now
+    def user_idle_seconds(self) -> float: ...  # since the user's (not Echo's) last input
 
 
 # -- Windows implementation (SendInput) --------------------------------------------------
@@ -112,6 +123,10 @@ class _INPUT(ctypes.Structure):
     _fields_ = [("type", wt.DWORD), ("u", _UNION)]
 
 
+class _LASTINPUTINFO(ctypes.Structure):
+    _fields_ = [("cbSize", wt.UINT), ("dwTime", wt.DWORD)]
+
+
 def _key(vk: int = 0, scan: int = 0, flags: int = 0) -> _INPUT:
     if vk in EXTENDED:
         flags |= KEYEVENTF_EXTENDEDKEY
@@ -126,11 +141,45 @@ class WindowsDesktop:
     def __init__(self, delay: float = 0.03) -> None:
         make_dpi_aware()  # clicks land on the same pixels UI Automation reported
         self.user32 = ctypes.windll.user32
+        self.kernel32 = ctypes.windll.kernel32
+        self.kernel32.GetTickCount.restype = wt.DWORD
         self.delay = delay
+        self.should_stop: Callable[[], bool] = lambda: False  # set by the agent loop
+        self._own_until = 0      # tick count until which the latest input was Echo's own
+        self._user_tick = self._last_input_tick()
 
     def _send(self, *inputs: _INPUT) -> None:
         array = (_INPUT * len(inputs))(*inputs)
         self.user32.SendInput(len(inputs), array, ctypes.sizeof(_INPUT))
+        self._mark_own_input()
+
+    # -- who is using the PC ---------------------------------------------------------------
+    def _mark_own_input(self) -> None:
+        self._own_until = int(self.kernel32.GetTickCount()) + 60  # (input lands a bit later)
+
+    def _last_input_tick(self) -> int:
+        info = _LASTINPUTINFO(ctypes.sizeof(_LASTINPUTINFO), 0)
+        return int(info.dwTime) if self.user32.GetLastInputInfo(ctypes.byref(info)) else 0
+
+    def user_idle_seconds(self) -> float:
+        """Seconds since the user's last key press or mouse move. Echo's own input is left
+        out: input that arrived while Echo was sending some is counted as Echo's."""
+        last = self._last_input_tick()
+        if last > self._own_until:
+            self._user_tick = last
+        now = int(self.kernel32.GetTickCount())
+        return max(0.0, ((now - self._user_tick) & 0xFFFFFFFF) / 1000.0)
+
+    def all_windows(self) -> set[int]:
+        found: set[int] = set()
+        enum_proc = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+
+        def callback(hwnd, _):
+            found.add(int(hwnd))
+            return True
+
+        self.user32.EnumWindows(enum_proc(callback), 0)
+        return found
 
     def foreground(self) -> int:
         return int(self.user32.GetForegroundWindow() or 0)
@@ -171,6 +220,8 @@ class WindowsDesktop:
         return found[0] if found else None
 
     def _check(self, hwnd: int, done: int = 0) -> None:
+        if self.should_stop():
+            raise Stopped(done)
         if self.foreground() != hwnd:
             raise FocusLost(done)
 
@@ -186,6 +237,7 @@ class WindowsDesktop:
               double: bool = False) -> None:
         self._check_point(hwnd, x, y)
         self.user32.SetCursorPos(int(x), int(y))
+        self._mark_own_input()
         time.sleep(self.delay)
         self._check_point(hwnd, x, y)
         down, up = (MOUSE_RIGHTDOWN, MOUSE_RIGHTUP) if right else (MOUSE_LEFTDOWN, MOUSE_LEFTUP)
@@ -196,6 +248,7 @@ class WindowsDesktop:
     def scroll(self, hwnd: int, x: int, y: int, clicks: int, horizontal: bool = False) -> None:
         self._check_point(hwnd, x, y)
         self.user32.SetCursorPos(int(x), int(y))
+        self._mark_own_input()
         time.sleep(self.delay)
         self._check(hwnd)
         self._send(_mouse(MOUSE_HWHEEL if horizontal else MOUSE_WHEEL, clicks * WHEEL_DELTA))

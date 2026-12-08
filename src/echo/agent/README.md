@@ -1,4 +1,4 @@
-# `echo.agent` — autonomous desktop agent (Phase 5, in progress)
+# `echo.agent` — autonomous desktop agent (Phase 5, in progress: 5.1–5.3 built)
 
 Plan: [docs/phases/PHASE_5_PLAN.md](../../../docs/phases/PHASE_5_PLAN.md). Try it: `python -m echo.agent screen`.
 
@@ -7,11 +7,12 @@ Plan: [docs/phases/PHASE_5_PLAN.md](../../../docs/phases/PHASE_5_PLAN.md). Try i
 | Module | Responsibility |
 |---|---|
 | `perception.py` ✅ | Read the active window (UI Automation) into a numbered list for the model; hide secrets; screenshot fallback (never for private windows) |
-| `planner.py` | Turn a goal ("file my receipts from Downloads into the Expenses folder") into steps |
-| `loop.py` | Observe → plan → act → verify, with a hard step budget and a stop/kill word |
+| `loop.py` ✅ | One task: the model plans, looks, acts and checks, step by step. Stop, budgets, waiting while you use the PC, rate-limit waits, old screen readings dropped |
+| `control.py` ✅ | Stopping a task from any thread: the hotkey, and "Echo, stop" heard offline while the task runs |
+| `task.py` ✅ | `do_task_on_screen`, the only screen skill the main conversation sees |
 | `actions.py` ✅ | The hands: mouse, keys, typing, scrolling, switching windows. Stop (`FocusLost`) if the window Echo looked at is no longer in front |
 | `guard.py` ✅ | Safe / ask / blocked for each screen action (risky buttons and keys, password and card fields, private, installer and security windows, autonomy levels) |
-| `skills.py` ✅ | `look_at_screen`, `click_element`, `type_text`, `press_keys`, `scroll_screen`, `focus_window`, registered in the normal `SkillRegistry` |
+| `skills.py` ✅ | `look_at_screen`, `click_element`, `type_text`, `press_keys`, `scroll_screen`, `focus_window`, offered only inside a task. Windows open before the task are off limits unless you say yes (rule 7) |
 
 ## Rules this package must follow
 

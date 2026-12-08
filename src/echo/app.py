@@ -36,6 +36,7 @@ def build_channels(
     text_mode: bool,
     notices: ServiceNotices | None = None,
     vocabulary=None,
+    control=None,
 ) -> tuple[InputChannel, OutputChannel]:
     name = settings.assistant.name
     if text_mode:
@@ -59,7 +60,7 @@ def build_channels(
     mouth = VoiceOutput(tts, name)
     ears.say = mouth.say  # "Echo?" -> "Yes?"
     if listen.mode in ("hotkey", "both") and listen.hotkey and os.name == "nt":
-        start_hotkey(listen.hotkey, ears, mouth)
+        start_hotkey(listen.hotkey, ears, mouth, control)
     return ears, mouth
 
 
@@ -113,12 +114,17 @@ def build_tts(settings: Settings):
 BACKUP_HOTKEYS = ("ctrl+alt+e", "ctrl+shift+space", "ctrl+alt+f12")
 
 
-def start_hotkey(spec: str, ears, mouth) -> None:
-    """One key: stop Echo talking AND listen to the next sentence (no wake word)."""
+def start_hotkey(spec: str, ears, mouth, control=None) -> None:
+    """One key: stop Echo talking AND listen to the next sentence (no wake word).
+    While Echo is working on a screen task, the same key stops the task."""
     from echo.channels.hotkey import GlobalHotkey
 
     def pressed() -> None:
         mouth.stop()
+        if control is not None and control.running:
+            control.stop("you pressed the hotkey")
+            print("(stopping the task)")
+            return
         ears.arm()
         try:
             import winsound
@@ -322,10 +328,9 @@ def build_vocabulary(settings: Settings, context_provider):
     return VocabularyProvider(settings.stt.vocabulary, texts)
 
 
-def make_summariser(brain: Brain):
-    """Summarise a transcript with the same LLMs as the brain (primary, then backup)."""
+def language_models(brain: Brain) -> list:
+    """The brain's cloud LLMs, primary first, then the backups."""
     from echo.brain.openai_brain import OpenAIBrain
-    from echo.knowledge.episodes import SUMMARY_INSTRUCTIONS
 
     llms: list[OpenAIBrain] = []
     node = brain
@@ -334,6 +339,14 @@ def make_summariser(brain: Brain):
         if isinstance(candidate, OpenAIBrain):
             llms.append(candidate)
         node = getattr(node, "fallback", None)
+    return llms
+
+
+def make_summariser(brain: Brain):
+    """Summarise a transcript with the same LLMs as the brain (primary, then backup)."""
+    from echo.knowledge.episodes import SUMMARY_INSTRUCTIONS
+
+    llms = language_models(brain)
     if not llms:
         return None  # offline: EpisodeMemory falls back to an extractive summary
 
@@ -356,6 +369,76 @@ def make_summariser(brain: Brain):
         raise RuntimeError(f"no LLM could summarise: {last_error}")
 
     return summarise
+
+
+def make_agent_chat(brain: Brain):
+    """(messages, tools) -> the model's reply message, for the agent loop. The primary
+    LLM first; if it fails (e.g. a rate limit), the backups; else the last error."""
+    llms = language_models(brain)
+    if not llms:
+        return None
+
+    def chat(messages: list[dict], tools: list[dict]):
+        last_error: Exception | None = None
+        for llm in llms:
+            body = dict(llm.extra_body)
+            if llm.fallback_models:
+                body["models"] = [llm.model, *llm.fallback_models]
+            try:
+                completion = llm._create(model=llm.model, messages=messages, tools=tools,
+                                         **({"extra_body": body} if body else {}))
+                return completion.choices[0].message
+            except Exception as exc:
+                log.info("agent: %s failed: %s", llm.name, exc)
+                last_error = exc
+        raise last_error  # type: ignore[misc]
+
+    return chat
+
+
+def build_agent(settings: Settings, registry: SkillRegistry, policy: PermissionPolicy,
+                brain: Brain, ears, mouth, control) -> None:
+    """Phase 5: register do_task_on_screen (Windows, an LLM and comtypes needed)."""
+    cfg = settings.agent
+    if not cfg.enabled or os.name != "nt":
+        return
+    chat = make_agent_chat(brain)
+    if chat is None:
+        log.info("screen tasks need a cloud language model; not available")
+        return
+    try:
+        from echo.agent.actions import WindowsDesktop
+        from echo.agent.control import StopListener
+        from echo.agent.guard import Guard
+        from echo.agent.loop import OPENERS, AgentLoop, Budget
+        from echo.agent.perception import UIAReader
+        from echo.agent.skills import AgentSession, register_agent_skills
+        from echo.agent.task import ScreenTasks, register_task_skill
+
+        reader = UIAReader(cfg.max_elements)
+    except Exception as exc:  # comtypes missing: pip install -e .[agent]
+        log.info("screen tasks not available: %s", exc)
+        return
+    desktop = WindowsDesktop()
+    desktop.should_stop = lambda: control.stopped
+    session = AgentSession(reader, desktop, Guard(cfg.autonomy, tuple(cfg.trusted_apps)))
+    tools = register_agent_skills(SkillRegistry(), session)
+    for name in sorted(OPENERS):
+        if (skill := registry.get(name)) is not None:
+            tools.register(skill)
+    loop = AgentLoop(chat, ToolExecutor(tools, policy), tools, session, control,
+                     Budget(cfg.max_steps, float(cfg.max_seconds)), say=mouth.say)
+
+    listener = None
+    recorder = getattr(ears, "recorder", None)
+    if recorder is not None:
+        wake = getattr(ears, "wake_listener", None)
+        stt = wake.stt if wake is not None else ears.stt  # offline when possible
+        listener = StopListener(recorder, stt, control, on_stop=mouth.stop)
+    hint = " Say stop, or press the hotkey, to stop me." if recorder is not None else ""
+    register_task_skill(registry, ScreenTasks(loop, session, control, listener,
+                                              say=mouth.say, stop_hint=hint))
+    log.info("screen tasks: on (%s)", cfg.autonomy)
 
 
 def notes_folder(settings: Settings) -> Path:
@@ -569,17 +652,24 @@ def build_assistant(settings: Settings, text_mode: bool = False) -> Assistant:
     register_media_notes(settings, registry)
     register_accounts(settings, registry)
     context_provider = build_knowledge(settings, registry, access)
+    from echo.agent.control import TaskControl
+
+    control = TaskControl()
     ears, mouth = build_channels(settings, text_mode, notices,
-                                 build_vocabulary(settings, context_provider))
+                                 build_vocabulary(settings, context_provider), control)
 
     assistant_ref: list[Assistant] = []
 
     def confirm(question: str) -> bool:
+        if control.running:  # mid-task: the "stop" listener lets go of the microphone
+            with control.question():
+                return assistant_ref[0].ask_yes_no(question)
         return assistant_ref[0].ask_yes_no(question)
 
     policy = PermissionPolicy(confirm if settings.safety.confirm_by_voice else None)
     executor = ToolExecutor(registry, policy)
     brain = build_brain(settings, executor, registry, notices, context_provider)
+    build_agent(settings, registry, policy, brain, ears, mouth, control)
 
     episodes = getattr(context_provider, "episodes", None)
     if episodes is not None:

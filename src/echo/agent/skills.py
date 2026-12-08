@@ -8,10 +8,10 @@ echo.agent.guard, so the ToolExecutor asks, refuses or runs it, and logs it.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-from echo.agent.actions import Desktop, FocusLost, normalise_keys, parse_keys
+from echo.agent.actions import Desktop, FocusLost, Stopped, normalise_keys, parse_keys
 from echo.agent.guard import Guard
 from echo.agent.perception import Element, Screen, _quote
 from echo.skills.base import Risk, Skill, SkillRegistry
@@ -32,9 +32,32 @@ class AgentSession:
     guard: Guard
     screen: Screen | None = None
     fresh: bool = False  # False after any action: look again before using item numbers
+    # During a task (rule 7): windows that existed before it are off limits unless the
+    # user agrees to one. None = no task running, no restriction.
+    existing: set[int] | None = None
+    allowed: set[int] = field(default_factory=set)
+
+    # -- the task's own windows -------------------------------------------------------------
+    def begin_task(self) -> None:
+        self.existing = set(self.desktop.all_windows())
+        self.allowed = set()
+        self.screen, self.fresh = None, False
+
+    def end_task(self) -> None:
+        self.existing, self.allowed = None, set()
+        self.screen, self.fresh = None, False
+
+    def owns(self, hwnd: int) -> bool:
+        """May Echo act in this window? Yes if no task is running, the task opened it, or
+        the user said yes to using it."""
+        return self.existing is None or hwnd not in self.existing or hwnd in self.allowed
 
     def look(self) -> Screen:
         self.screen = self.reader.read()
+        if not self.owns(self.screen.hwnd):
+            # One of the user's own windows: don't even pass its contents to the model.
+            self.screen = Screen(self.screen.title, self.screen.app, self.screen.rect,
+                                 hwnd=self.screen.hwnd)
         self.fresh = True
         return self.screen
 
@@ -54,6 +77,8 @@ class AgentSession:
         if self.desktop.foreground() != self.screen.hwnd:
             self.fresh = False
             return "A different window is in front now. Look at the screen again."
+        if not self.owns(self.screen.hwnd):
+            return NOT_OURS
         if not self.fresh:
             return "The screen may have changed. Look at it again first."
         if index is None:
@@ -68,15 +93,21 @@ class AgentSession:
     def done(self) -> None:
         self.fresh = False
 
-    def interrupted(self, when: str) -> str:
-        """Another window came to the front mid-action: stop, and don't guess."""
+    def interrupted(self, when: str, why: FocusLost | None = None) -> str:
+        """Another window came to the front mid-action, or the user said stop."""
         self.fresh = False
+        if isinstance(why, Stopped):
+            return f"Stopped {when}: the user said stop. Do nothing else."
         return (f"Stopped {when}: another window came to the front (maybe you're using the "
                 "PC). Look at the screen again before doing anything else.")
 
     @property
     def app(self) -> str:
         return self.screen.app if self.screen else "this app"
+
+
+NOT_OURS = ("That window was already open before this task, so I won't read or touch it. "
+            "Open the app you need with open_app, or switch to a window with focus_window.")
 
 
 def _schema(props: dict, required: list[str]) -> dict:
@@ -104,6 +135,9 @@ def register_agent_skills(registry: SkillRegistry, session: AgentSession) -> Ski
     # -- look ----------------------------------------------------------------------------
     def look_at_screen() -> str:
         screen = session.look()
+        if not session.owns(screen.hwnd):
+            return (f"Window: {_quote(screen.title, 100)} (app: {screen.app or 'unknown'})\n"
+                    f"{NOT_OURS}")
         text = screen.describe()
         if why := guard.window_block(screen):
             text += f"\n(Note: {why}.)"
@@ -119,8 +153,8 @@ def register_agent_skills(registry: SkillRegistry, session: AgentSession) -> Ski
         try:
             session.desktop.click(session.screen.hwnd, *target.center, right=bool(right),
                                   double=bool(double))
-        except FocusLost:
-            return session.interrupted("before clicking")
+        except FocusLost as why:
+            return session.interrupted("before clicking", why)
         session.done()
         how = "Double-clicked" if double else "Right-clicked" if right else "Clicked"
         return f"{how} {target.describe()}. Look at the screen to check what changed."
@@ -150,8 +184,8 @@ def register_agent_skills(registry: SkillRegistry, session: AgentSession) -> Ski
             session.desktop.type_text(hwnd, text)
             if press_enter:
                 session.desktop.press(hwnd, "enter")
-        except FocusLost as stop:
-            return session.interrupted(f"after typing {stop.done} of {len(text)} characters")
+        except FocusLost as why:
+            return session.interrupted(f"after typing {why.done} of {len(text)} characters", why)
         session.done()
         where = f" into {target.describe()}" if target is not None else ""
         return (f"Typed {len(text)} characters{where}{' and pressed Enter' if press_enter else ''}."
@@ -180,8 +214,8 @@ def register_agent_skills(registry: SkillRegistry, session: AgentSession) -> Ski
             return problem
         try:
             session.desktop.press(session.screen.hwnd, keys)
-        except FocusLost:
-            return session.interrupted("before pressing the keys")
+        except FocusLost as why:
+            return session.interrupted("before pressing the keys", why)
         session.done()
         return f"Pressed {normalise_keys(keys)}. Look at the screen to check."
 
@@ -209,8 +243,8 @@ def register_agent_skills(registry: SkillRegistry, session: AgentSession) -> Ski
             session.desktop.scroll(session.screen.hwnd, x, y,
                                    clicks if direction in ("up", "right") else -clicks,
                                    horizontal=direction in ("left", "right"))
-        except FocusLost:
-            return session.interrupted("before scrolling")
+        except FocusLost as why:
+            return session.interrupted("before scrolling", why)
         session.done()
         return f"Scrolled {direction}. Look at the screen to see what's there now."
 
@@ -220,6 +254,8 @@ def register_agent_skills(registry: SkillRegistry, session: AgentSession) -> Ski
         if found is None:
             return f"I couldn't find an open window called {name}."
         hwnd, title, _ = found
+        if not session.owns(hwnd):
+            session.allowed.add(hwnd)  # the user just said yes to it (focus_risk asked)
         if not session.desktop.bring_to_front(hwnd):
             return f"I couldn't bring {title} to the front."
         session.done()
@@ -229,7 +265,17 @@ def register_agent_skills(registry: SkillRegistry, session: AgentSession) -> Ski
         found = session.desktop.find_window(str(args.get("name", "")))
         if found is None:
             return Risk.SAFE, ""  # the skill says it couldn't find it
-        return guard.focus(found[1], found[2])
+        risk, why = guard.focus(found[1], found[2])
+        if risk is not Risk.BLOCKED and not session.owns(found[0]):
+            return Risk.CONFIRM, "it's one of your own windows, opened before this task"
+        return risk, why
+
+    def focus_question(args: dict) -> str:
+        found = session.desktop.find_window(str(args.get("name", "")))
+        title = _quote(found[1], 60) if found else str(args.get("name", ""))
+        if found and not session.owns(found[0]):
+            return f"Should I work in your open window {title}? I may type or click in it."
+        return f"Should I switch to {title}?"
 
     for skill in (
         Skill("look_at_screen",
@@ -265,7 +311,7 @@ def register_agent_skills(registry: SkillRegistry, session: AgentSession) -> Ski
         Skill("focus_window", "Bring an open window to the front by its title or app name, "
                               "e.g. 'Notepad', 'Chrome', 'Word'.",
               focus_window, _schema({"name": {"type": "string"}}, ["name"]),
-              Risk.SAFE, risk_for=focus_risk),
+              Risk.SAFE, focus_question, risk_for=focus_risk),
     ):
         registry.register(skill)
     return registry

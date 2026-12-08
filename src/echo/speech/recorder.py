@@ -70,7 +70,8 @@ class SileroRecorder:
             except queue.Empty:
                 break
 
-    def record(self, max_wait: float | None = None, flush: bool = True) -> AudioClip | None:
+    def record(self, max_wait: float | None = None, flush: bool = True,
+               announce: bool = True) -> AudioClip | None:
         cfg = self.config
         detector = UtteranceDetector(
             threshold=cfg.vad_threshold,
@@ -82,7 +83,8 @@ class SileroRecorder:
         if flush:  # new turn: drop audio of Echo's own voice. Continuations keep everything.
             self._flush()
             self.vad.reset()
-            print("(listening...)")
+            if announce:
+                print("(listening...)")
         deadline = time.monotonic() + (cfg.max_wait if max_wait is None else max_wait)
         while True:
             try:
@@ -106,7 +108,8 @@ class EnergyRecorder:
     def __init__(self, config: AudioConfig) -> None:
         self.config = config
 
-    def record(self, max_wait: float | None = None, flush: bool = True) -> AudioClip | None:
+    def record(self, max_wait: float | None = None, flush: bool = True,
+               announce: bool = True) -> AudioClip | None:
         cfg = self.config
         chunk_size = int(cfg.sample_rate * CHUNK_SECONDS)
         chunks: list[np.ndarray] = []
@@ -120,7 +123,8 @@ class EnergyRecorder:
             background = [np.abs(stream.read(chunk_size)[0]).mean() for _ in range(5)]
             threshold = max(float(np.mean(background)) * 2.5, 300.0)
 
-            print("(listening...)")
+            if announce:
+                print("(listening...)")
             while True:
                 data, _ = stream.read(chunk_size)
                 loud = np.abs(data).mean() > threshold

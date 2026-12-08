@@ -15,7 +15,8 @@ import numpy as np
 
 from echo.skills.base import Skill
 
-ALWAYS = ("get_time", "get_date", "search_knowledge", "remember_fact", "open_app")
+ALWAYS = ("get_time", "get_date", "search_knowledge", "remember_fact", "open_app",
+          "do_task_on_screen")
 
 
 class ToolSelector:

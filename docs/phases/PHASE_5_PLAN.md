@@ -63,7 +63,7 @@ Today Echo runs **one skill per request**. Phase 5 adds **multi-step tasks**, in
 |---|---|---|
 | 5.1 ✅ | **Perception:** read the active window's UI tree into a compact, numbered list ("[7] button 'Save'", "[12] text field 'File name'"), plus the screenshot fallback | Correct elements listed for Notepad, File Explorer, Word, Chrome and Settings |
 | 5.2 ✅ | **Action primitives:** click, type, keys, scroll and focus by element number. Password fields blocked. Every action audited | Unit tests with a fake UI ✅. Live: type and save a file ✅ (3/3, in Echo's own test window: see below) |
-| 5.3 | **Agent loop:** plan → observe → act → verify, with budgets, retry/replan, and "Echo, stop" and the hotkey wired in. **Pauses while you use the keyboard or mouse** (real input, not Echo's own). Acts only in the task's own windows (rule 7) | Completes a 3-step Notepad task. Stops within 1 s on the hotkey |
+| 5.3 🔨 | **Agent loop:** plan → observe → act → verify, with budgets, retry/replan, and "Echo, stop" and the hotkey wired in. **Pauses while you use the keyboard or mouse** (real input, not Echo's own). Acts only in the task's own windows (rule 7) | Completes a 3-step Notepad task. Stops within 1 s on the hotkey |
 | 5.4 | **Safety layer:** risky-action detection, blocked contexts, autonomy levels, screen-text-as-data, step log | Red-team tests: a page that says "ignore instructions", password fields, a buy button. All refused or asked |
 | 5.5 | **Evaluation and release:** 5 scripted multi-app tasks (below), measured over 3 runs each. Docs, then **v1.0** | 5/5 tasks completed, **zero unconfirmed risky actions** |
 
@@ -118,6 +118,21 @@ The first live Notepad test ran while the user was working. Two things went wron
 - Echo now checks the target window before every character, key and click, and stops the moment it changes (`FocusLost`, with a regression test). That's rule 6.
 - Rule 7 (only its own windows) and "pause while the user is using the PC" are now part of 5.3.
 - Live tests run only when the user is away and no window of theirs is open in the test app.
+
+## 5.3 (the agent loop)
+Ask Echo to do something in an app ("open Notepad, write a shopping list and save it as list.txt"). The main conversation has one new tool, `do_task_on_screen`; the screen controls are only offered inside a task, where these rules apply:
+
+- **The loop:** the model looks, acts, then looks again to check, until it calls `finish_task`. Every step still goes through the ToolExecutor, the guard and the audit log.
+- **Stop:** Ctrl+Alt+E, or saying "stop" / "Echo, stop". The stop check runs before every model call, every step and every typed character. "Stop" is heard by the offline model, so nothing extra goes online; the listener lets go of the microphone while Echo asks you a question.
+- **Budgets:** 15 actions and 180 s of working time per task (`[agent].max_steps`, `max_seconds`). Time spent waiting for you or for a rate limit doesn't count.
+- **You come first:** while you're typing or using the mouse, Echo waits ("I'll wait while you're using the PC"), then looks again before acting. Its own input is told apart from yours. If you stay busy for 2 minutes, it stops.
+- **Only its own windows (rule 7):** windows that were open before the task are off limits. Echo doesn't even send their contents to the model. If it needs one, it asks "Should I work in your open window …?" If an app opens as a tab inside one of your windows (the 5.2 incident), Echo notices that no new window appeared and asks instead of typing.
+- **Rate limits:** on Groq's per-minute limit, Echo tries the backup model, then waits and carries on instead of failing.
+- **Fewer tokens:** older screen readings are replaced by a one-line note, so only the latest view is sent each step.
+
+Tests: 27 (`tests/test_agent_loop.py`), including the 3-step Notepad task against a fake desktop, stop between steps and mid-typing, both budgets, waiting for the user, rule 7 with and without the user's yes, and rate limits.
+
+**Live check: still to do**, when the user is away and has no Notepad window open: the Notepad task by voice, and the time from the hotkey to the last action (target: under 1 s).
 
 ### Live check (2026-12-07)
 The user's Notepad was still open, so a new Notepad would again have opened as a tab inside it. The check used **Echo's own test window** instead (a text box and a Save button), found only by its exact title. In each run Echo:

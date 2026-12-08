@@ -478,3 +478,33 @@ def test_only_an_explicit_success_counts_as_finished():
 def test_a_finish_written_as_text_and_a_question_instead_of_acting(text, expected):
     world = World([screen("main.py - VS Code", "code", hwnd=VSCODE)], front=VSCODE)
     assert build([text], world).run("x") == expected
+
+
+def test_what_echo_says_after_a_task_is_the_tasks_own_report():
+    from echo.agent.task import spoken
+
+    assert spoken("Task finished (3 steps): Saved list.txt.") == "Saved list.txt."
+    assert spoken("Task not finished (1 step): Stopped because you said stop. Done before "
+                  "that: Opening notepad.") == ("I didn't finish that. Stopped because you "
+                                                "said stop. What I did do: Opening notepad.")
+
+
+def test_the_brain_cant_reword_a_task_that_wasnt_finished(executor=None):
+    from echo.brain.openai_brain import OpenAIBrain
+    from echo.core.conversation import Conversation
+
+    registry = SkillRegistry()
+    registry.register(Skill("do_task_on_screen", "screen task",
+                            lambda task: "I didn't finish that. No window opened.",
+                            {"type": "object", "properties": {"task": {"type": "string"}}},
+                            Risk.SAFE, final_reply=True))
+    calls = [SimpleNamespace(content=None, tool_calls=[call("do_task_on_screen",
+                                                             {"task": "move files"})]),
+             SimpleNamespace(content="All done! I moved them.", tool_calls=None)]
+    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(
+        create=lambda **kw: SimpleNamespace(choices=[SimpleNamespace(message=calls.pop(0))]))))
+    brain = OpenAIBrain(ToolExecutor(registry, PermissionPolicy()), registry, "m", "s",
+                        client=client)
+    conversation = Conversation()
+    conversation.add_user("move my homework")
+    assert brain.respond(conversation) == "I didn't finish that. No window opened."

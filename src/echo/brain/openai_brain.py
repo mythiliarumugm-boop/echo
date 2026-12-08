@@ -14,12 +14,13 @@ import datetime
 import json
 import logging
 import re
+import time
 from collections.abc import Callable
 from typing import Any
 
 from echo.core.conversation import Conversation
 from echo.core.executor import ToolExecutor
-from echo.core.notices import ServiceNotices, provider_from_url
+from echo.core.notices import FailureKind, ServiceNotices, classify, provider_from_url
 from echo.errors import BrainError
 from echo.skills.base import Risk, SkillRegistry
 
@@ -68,7 +69,12 @@ class OpenAIBrain:
         notices: ServiceNotices | None = None,
         context_provider: Callable[[Conversation], str | None] | None = None,
         tool_selector=None,
+        max_rate_wait: float = 20.0,
     ) -> None:
+        # On a per-minute rate limit, wait up to this long (per request) and try again,
+        # instead of handing over to a backup that may itself be used up.
+        self.max_rate_wait = max_rate_wait
+        self.sleep = time.sleep
         provider = provider_from_url(base_url)
         self.service = f"{provider} language model"
         self.as_backup = f"the {provider} language model"
@@ -111,6 +117,23 @@ class OpenAIBrain:
         raw = raw_api.create(**kwargs)
         self.notices.report_usage(self.service, raw.headers)
         return raw.parse()
+
+    def _create_patiently(self, **kwargs: Any) -> Any:
+        """_create, but a short per-minute rate limit is waited out (Groq says how long)."""
+        waited = 0.0
+        while True:
+            try:
+                return self._create(**kwargs)
+            except Exception as exc:
+                failure = classify(exc)
+                reset = failure.reset_seconds
+                wait = (reset if reset is not None else 6.0) + 0.5
+                if (failure.kind is not FailureKind.RATE_LIMIT_MINUTE
+                        or waited + wait > self.max_rate_wait):
+                    raise
+                log.info("LLM %s: per-minute limit, waiting %.1f s", self.name, wait)
+                self.sleep(wait)
+                waited += wait
 
     def tool_definitions(self, query: str | None = None) -> list[dict[str, Any]]:
         skills = [s for s in self.registry if s.risk is not Risk.BLOCKED]
@@ -156,7 +179,8 @@ class OpenAIBrain:
         tools_run: list[str] = []
         for _ in range(self.max_tool_rounds):
             try:
-                completion = self._create(model=self.model, messages=messages, **extra)
+                completion = self._create_patiently(model=self.model, messages=messages,
+                                                    **extra)
             except Exception as exc:
                 # INFO: the fallback/notices layer prints the one user-facing warning.
                 log.info("LLM %s failed: %s: %s", self.name, type(exc).__name__, exc)
@@ -202,5 +226,8 @@ class OpenAIBrain:
                 tools_run.append(call.function.name)
                 self._last_tools = set(tools_run)
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": result})
+                skill = self.registry.get(call.function.name)
+                if skill is not None and skill.final_reply:
+                    return result  # its own words: the model can't turn "not done" into "done"
 
         return "Sorry, that request needed more steps than I'm allowed to take."

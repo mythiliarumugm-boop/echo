@@ -51,6 +51,9 @@ class Skill:
     # Risk that depends on the call, e.g. clicking "Send" asks while clicking "Bold" doesn't.
     # Returns (risk, reason). It can only make a call stricter than `risk`, never looser.
     risk_for: Callable[[dict[str, Any]], tuple[Risk, str]] | None = None
+    # True = the skill's result IS the reply, spoken as it is. For results the model must
+    # not reword, e.g. a screen task that wasn't finished must never become "All done!".
+    final_reply: bool = False
 
     def assess(self, args: dict[str, Any]) -> tuple[Risk, str]:
         """The risk of this particular call, and why (empty reason = the skill's own level)."""

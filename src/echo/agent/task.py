@@ -20,8 +20,9 @@ log = logging.getLogger(__name__)
 DESCRIPTION = (
     "Carry out a multi-step task in desktop apps by looking at the screen, clicking and "
     "typing, e.g. 'open Notepad, write a shopping list and save it as list.txt' or 'in "
-    "File Explorer, make a folder called CS240 in Documents'. Use it only when the user "
-    "asks you to DO something in an app that no other tool can do. Pass the user's task "
+    "Chrome, search for union-find and copy the first link'. Use it only when the user "
+    "asks you to DO something in an app that no other tool can do. NEVER use it for files "
+    "or folders (find, create, move, delete): use the file tools. Pass the user's task "
     "in their own words, with every detail they gave.")
 
 
@@ -59,11 +60,25 @@ class ScreenTasks:
             self.session.end_task()
 
 
+def spoken(report: str) -> str:
+    """'Task not finished (3 steps): X. Done before that: ...' -> what Echo says."""
+    head, _, text = report.partition("): ")
+    if not text:
+        return report
+    if head.startswith("Task finished"):
+        return text
+    done = ""
+    if " Done before that: " in text:
+        text, _, done = text.partition(" Done before that: ")
+        done = f" What I did do: {done}"
+    return f"I didn't finish that. {text}{done}"
+
+
 def register_task_skill(registry: SkillRegistry, tasks: ScreenTasks) -> SkillRegistry:
     registry.register(Skill(
-        "do_task_on_screen", DESCRIPTION, tasks.run,
+        "do_task_on_screen", DESCRIPTION, lambda task: spoken(tasks.run(task)),
         {"type": "object",
          "properties": {"task": {"type": "string", "description": "the task, in full"}},
          "required": ["task"]},
-        Risk.SAFE))  # each step inside is checked on its own
+        Risk.SAFE, final_reply=True))  # each step inside is checked on its own
     return registry

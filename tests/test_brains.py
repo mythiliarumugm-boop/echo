@@ -217,3 +217,27 @@ def test_spoken_summary_of_tool_output(result, spoken):
 def test_read_only_flags(registry):
     assert registry.get("get_time").read_only and registry.get("find_files") is None
     assert not registry.get("open_app").read_only
+
+
+class _RateLimited(Exception):
+    status_code = 429
+
+
+def test_a_short_per_minute_rate_limit_is_waited_out(executor, registry):
+    brain, client = make_brain(executor, registry, [
+        _RateLimited("Rate limit reached ... tokens per minute (TPM). Please try again in 4.2s."),
+        _completion("Hello."),
+    ])
+    slept = []
+    brain.sleep = slept.append
+    assert ask(brain, "hi") == "Hello."
+    assert slept == [pytest.approx(4.7)] and len(client.requests) == 2
+
+
+def test_long_or_daily_rate_limits_are_not_waited_for(executor, registry):
+    for error in (_RateLimited("tokens per minute. Please try again in 7m12s."),
+                  _RateLimited("Rate limit exceeded: tokens per day (TPD)")):
+        brain, _ = make_brain(executor, registry, [error])
+        brain.sleep = lambda s: pytest.fail("should not wait")
+        with pytest.raises(BrainError):
+            ask(brain, "hi")

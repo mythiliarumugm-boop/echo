@@ -196,7 +196,7 @@ class AgentLoop:
 
     def _step(self, name: str, args: dict[str, Any]) -> str:
         if name == FINISH:
-            raise _Finished(str(args.get("summary") or "Done."), args.get("success") is True)
+            raise _Finished(str(args.get("summary") or "Done."), _succeeded(args))
         skill = self.registry.get(name)
         acting = skill is not None and not skill.read_only
         self._check_budget(acting)
@@ -378,7 +378,13 @@ def _finish_written_as_text(text: str) -> _Finished | None:
         data = data["arguments"]
     if not isinstance(data, dict) or not isinstance(data.get("summary"), str):
         return None
-    return _Finished(data["summary"], data.get("success") is True)
+    return _Finished(data["summary"], _succeeded(data))
+
+
+def _succeeded(args: dict[str, Any]) -> bool:
+    """success=true, also when the model writes it as the text "true"."""
+    value = args.get("success")
+    return value is True or (isinstance(value, str) and value.strip().lower() == "true")
 
 
 def _args(call: Any) -> dict[str, Any]:

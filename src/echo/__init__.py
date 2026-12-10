@@ -10,4 +10,4 @@ Package layout (each layer depends only on the ones below it):
     agent/      (future) autonomous on-screen agent built on skills + safety
 """
 
-__version__ = "0.4.0"
+__version__ = "1.0.0"

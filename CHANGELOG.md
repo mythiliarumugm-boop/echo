@@ -3,6 +3,9 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-12-09
+The desktop agent. Evaluation: 4 of 5 tasks passed with 0 unconfirmed risky actions; task 1 (moving homework PDFs into a new folder) is still to be retested, because the free daily quota ran out. See the [results](docs/phases/PHASE_5_PLAN.md).
 ### Added: the desktop agent (Phase 5, [plan and results](docs/phases/PHASE_5_PLAN.md))
 - **Screen tasks:** "Echo, open Notepad, write a shopping list and save it as list.txt". The new `do_task_on_screen` tool runs a step-by-step loop: the model looks at the window, acts, then looks again to check, until the task is done. Each task has at most 25 actions and 240 s of working time (`[agent]`).
 - **Seeing the screen** (5.1): the window in front is read with Windows UI Automation into a short numbered list ("[7] button 'Save'"), so no screenshots are needed. Secrets are hidden, private windows are never captured, and line breaks show as ⏎.

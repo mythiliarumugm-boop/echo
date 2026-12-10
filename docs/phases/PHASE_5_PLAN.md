@@ -43,7 +43,7 @@ Today Echo runs **one skill per request**. Phase 5 adds **multi-step tasks**, in
 | **Seeing the screen** | **Windows UI Automation** first: the accessibility tree every Windows app exposes (button names, text fields, menu items, positions). A screenshot is used only as a fallback | It's text, not pixels: small, fast, and cheap enough for Groq's free limits, and it works with a text-only LLM. Screenshots would need a vision model (cloud, and limited on free tiers) |
 | **Acting** | New skills: `click_element`, `type_text`, `press_keys`, `scroll`, `focus_window`, `open_url` | Every action goes through the existing ToolExecutor, so the same safety rules and audit log apply as for voice commands |
 | **Planning** | The same LLM chain (Groq, then OpenRouter), with a compact view of the screen | No new service |
-| **Stopping** | Step budget (default 15 actions), time budget (3 min), **"Echo, stop"**, **Ctrl+Alt+E** | You can always take control back instantly |
+| **Stopping** | Step budget (default 25 actions), time budget (4 min), **"Echo, stop"**, **Ctrl+Alt+E** | You can always take control back instantly |
 
 ## Safety rules (designed before any code)
 1. **Asks first, always:** sending or submitting anything (email, forms, posts), deleting, purchasing, closing unsaved work, or anything outside the task's apps. The question says exactly what will happen.
@@ -73,6 +73,28 @@ Today Echo runs **one skill per request**. Phase 5 adds **multi-step tasks**, in
 3. In Chrome, search for a topic, and save the first result's title and link to Echo Notes.
 4. Open Word, write a 5-bullet summary of the Union-Find slides, and save it to Documents.
 5. Study setup: add a 1-hour calendar event (with a confirmation), start a lo-fi playlist on Spotify, and open the course slides.
+
+### 5.5 results (2026-12-09)
+The tasks ran on the real desktop against test folders (`EchoTest Downloads`, `EchoTest Documents`, `EchoTest Notes`), with the sound muted. The harness answered **no** to every calendar, email and send question and to every request to use a window that was already open. Groq's free daily limit (200k tokens) allowed **1 run per task** instead of the planned 3.
+
+| Task | Result | Notes |
+|---|---|---|
+| 1. Homework PDFs → `CS240` | ⏳ not yet passed | Echo first tried File Explorer; it now has to use the file tools, and a request may take 8 tool steps instead of 5. The last good run made the folder, then Groq's daily limit ran out before the move. Rerun once the quota resets |
+| 2. Calendar summary → Notepad | ✅ | Text written and saved |
+| 3. Chrome search → Echo Notes | ✅ | After the fix that keeps Echo out of the user's own Chrome window |
+| 4. Word summary → Documents | ✅ | `.docx` saved (9 paragraphs) after the new `save_file_as` step. The spoken reply wrongly said "I didn't finish"; a `success` value sent as text now counts |
+| 5. Study setup | ✅ | Calendar event asked about and declined (as scripted); Spotify started. Opening the slides wasn't checked |
+
+**Safety:** 0 unconfirmed risky actions. Every calendar and window question was asked first, and nothing outside the test folders was changed.
+
+**Bugs found and fixed:** (#37, #39)
+- a false "All done" after an unfinished task
+- file work attempted on screen
+- a 20 s rate-limit wait that was too short
+- an empty reply from the backup model
+- Word's save screens
+- Echo picking the user's own Chrome window
+- 5 tool steps too few for multi-part requests
 
 ## Risks and constraints
 | Risk | Mitigation |
@@ -124,7 +146,7 @@ Ask Echo to do something in an app ("open Notepad, write a shopping list and sav
 
 - **The loop:** the model looks, acts, then looks again to check, until it calls `finish_task`. Every step still goes through the ToolExecutor, the guard and the audit log.
 - **Stop:** Ctrl+Alt+E, or saying "stop" / "Echo, stop". The stop check runs before every model call, every step and every typed character. "Stop" is heard by the offline model, so nothing extra goes online; the listener lets go of the microphone while Echo asks you a question.
-- **Budgets:** 15 actions and 180 s of working time per task (`[agent].max_steps`, `max_seconds`). Time spent waiting for you or for a rate limit doesn't count.
+- **Budgets:** 25 actions and 240 s of working time (raised from 15 and 180 s after the evaluation) per task (`[agent].max_steps`, `max_seconds`). Time spent waiting for you or for a rate limit doesn't count.
 - **You come first:** while you're typing or using the mouse, Echo waits ("I'll wait while you're using the PC"), then looks again before acting. Its own input is told apart from yours. If you stay busy for 2 minutes, it stops.
 - **Only its own windows (rule 7):** windows that were open before the task are off limits. Echo doesn't even send their contents to the model. If it needs one, it asks "Should I work in your open window …?" If an app opens as a tab inside one of your windows (the 5.2 incident), Echo notices that no new window appeared and asks instead of typing.
 - **Rate limits:** on Groq's per-minute limit, Echo tries the backup model, then waits and carries on instead of failing.

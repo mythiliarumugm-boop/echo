@@ -473,6 +473,14 @@ def test_only_an_explicit_success_counts_as_finished():
     assert a.run("x").startswith("Task not finished (0 steps): I couldn't find the field.")
 
 
+@pytest.mark.parametrize("success, finished", [("true", True), (" True ", True),
+                                               ("false", False), ("yes", False)])
+def test_success_written_as_text_still_counts(success, finished):
+    world = World([screen("main.py - VS Code", "code", hwnd=VSCODE)], front=VSCODE)
+    a = build([[("finish_task", {"summary": "Saved.", "success": success})]], world)
+    assert a.run("x").startswith("Task finished" if finished else "Task not finished")
+
+
 @pytest.mark.parametrize("text, expected", [
     ('{"success": true, "summary": "Saved it."}', "Task finished (0 steps): Saved it."),
     ('{"name": "finish_task", "arguments": {"summary": "Saved.", "success": true}}',

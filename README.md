@@ -61,7 +61,7 @@ Ask Echo to do something in an app, and it works through it on the screen: it lo
 - **Your open windows are off limits:** Echo only works in windows it opened for the task. It asks before using one you already had open.
 - **Asks first:** sending, deleting, buying, closing and similar steps. Text on a page that tries to give Echo orders makes it ask before *every* step in that window.
 - **Never:** password or card fields, installers, security settings, private or banking windows.
-- **Limits:** at most 15 actions and 3 minutes per task. Every step is logged locally in `data/agent/tasks/` and deleted after 7 days.
+- **Limits:** at most 25 actions and 4 minutes per task. Every step is logged locally in `data/agent/tasks/` and deleted after 7 days.
 - Settings are in `[agent]`, e.g. `autonomy = "ask_each_step"` to approve every single step.
 
 | Key in `.env` | Used for | Cost |

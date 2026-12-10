@@ -4,7 +4,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 ### Added: the orb (Phase 6)
-- A blue light in the middle of the screen with no fixed shape: layers of light that keep flowing and changing. It is hidden while Echo sleeps, breathes while it listens, swirls while it thinks and **pulses with Echo's voice** while it talks. During screen tasks it moves to a small badge in the corner.
+- A light in the middle of the screen with no fixed shape: a blue ombre (navy edge to pale blue middle) with gold highlights that drift along its flowing edge. It is hidden while Echo sleeps, breathes while it listens, swirls while it thinks and **pulses with Echo's voice** while it talks. During screen tasks it moves to a small badge in the corner.
 - The window is see-through and click-through and never takes the keyboard focus. It runs in its own process, so Echo carries on if it fails. `[orb] enabled / size`; needs the new `orb` extra (PySide6).
 - Echo now plays its own voice so the orb can follow the loudness. "Stop" and Ctrl+Alt+E still cut it off mid-sentence, and if that fails it falls back to the old way of speaking.
 - Try it without starting Echo: `python -m echo.ui.orb --demo`.

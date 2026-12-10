@@ -34,11 +34,13 @@ class OrbState(enum.Enum):
 
 @dataclass(frozen=True)
 class Palette:
-    core: tuple[int, int, int] = (235, 250, 255)    # almost white, a little icy
-    inner: tuple[int, int, int] = (90, 200, 255)    # bright sky blue
-    outer: tuple[int, int, int] = (30, 90, 255)     # deep electric blue
-    ring: tuple[int, int, int] = (120, 220, 255)
-    error: tuple[int, int, int] = (255, 170, 60)
+    """A blue ombre (deep navy at the edge to pale blue in the middle) with gold light."""
+    deep: tuple[int, int, int] = (10, 22, 105)      # navy: the outer edge
+    mid: tuple[int, int, int] = (28, 72, 220)       # royal blue
+    light: tuple[int, int, int] = (105, 155, 255)   # soft blue
+    core: tuple[int, int, int] = (215, 228, 255)    # pale blue-white, never green
+    gold: tuple[int, int, int] = (255, 196, 88)     # the highlights
+    error: tuple[int, int, int] = (255, 150, 60)    # amber, for a moment
 
 
 BLUE = Palette()
@@ -86,9 +88,9 @@ def glow_scale(state: OrbState, level: float, t: float) -> float:
 # -- the shape: a blob of light that keeps changing ------------------------------------
 # Each layer is a wobbly outline: r(angle) = 1 + a sum of slow waves around the edge.
 LAYERS = (  # (waves as (count, strength, speed, phase), colour key, opacity)
-    (((2, 0.10, 0.55, 0.0), (3, 0.07, -0.8, 1.3), (5, 0.04, 1.3, 2.1)), "outer", 0.42),
-    (((2, 0.09, -0.7, 2.4), (4, 0.06, 1.1, 0.4), (6, 0.03, -1.6, 1.7)), "inner", 0.34),
-    (((3, 0.08, 0.9, 4.0), (5, 0.05, -1.2, 3.1), (7, 0.03, 2.0, 0.9)), "ring", 0.28),
+    (((2, 0.10, 0.55, 0.0), (3, 0.07, -0.8, 1.3), (5, 0.04, 1.3, 2.1)), "body", 1.0),
+    (((2, 0.09, -0.7, 2.4), (4, 0.06, 1.1, 0.4), (6, 0.03, -1.6, 1.7)), "inner", 0.55),
+    (((3, 0.08, 0.9, 4.0), (5, 0.05, -1.2, 3.1), (7, 0.03, 2.0, 0.9)), "gold", 0.6),
 )
 
 
@@ -111,9 +113,11 @@ def make_orb(size: int = 260, palette: Palette = BLUE):
     from PySide6.QtGui import (
         QBrush,
         QColor,
+        QConicalGradient,
         QGuiApplication,
         QPainter,
         QPainterPath,
+        QPen,
         QRadialGradient,
     )
     from PySide6.QtWidgets import QWidget
@@ -192,29 +196,54 @@ def make_orb(size: int = 260, palette: Palette = BLUE):
             p = QPainter(self)
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
             p.setPen(Qt.PenStyle.NoPen)
-            p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)  # light adds up
-            colours = {"outer": palette.error if self.state is OrbState.ERROR else palette.outer,
-                       "inner": palette.inner, "ring": palette.ring}
+            body, inner, gold = (blob_radii(w, angles, t, self.state, level) for w, _, _ in LAYERS)
+            edge = palette.error if self.state is OrbState.ERROR else palette.deep
+            limit = self.width() * 0.48 / 1.45
 
-            for waves, key, opacity in LAYERS:
-                radii = blob_radii(waves, angles, t, self.state, level)
-                rgb = colours[key]
-                # a soft edge: the same shape a few times, bigger and fainter
-                for k, (grow, fade) in enumerate(((1.55, 0.10), (1.3, 0.18), (1.1, 0.3),
-                                                  (1.0, 1.0))):
-                    radius = min(self.width() * 0.48 / 1.6, base * grow)
-                    g = QRadialGradient(c, radius * 1.6)
-                    alpha = opacity * fade * (0.8 + 0.4 * level)
-                    g.setColorAt(0.0, colour(palette.core if k == 3 else rgb, alpha))
-                    g.setColorAt(0.55, colour(rgb, alpha * 0.8))
-                    g.setColorAt(1.0, colour(rgb, 0.0))
-                    p.setBrush(QBrush(g))
-                    p.drawPath(blob(c, radius, radii))
+            # 1. a soft navy halo: the body's shape, bigger and fainter
+            for grow, alpha in ((1.5, 0.06), (1.3, 0.1), (1.15, 0.16)):
+                p.setBrush(colour(edge, alpha * (1 + level)))
+                p.drawPath(blob(c, min(limit, base * grow), body))
 
-            # a small bright heart that flickers with the voice
-            heart = base * (0.35 + 0.2 * level)
+            # 2. the body: blue ombre from pale blue in the middle to navy at the edge
+            r = min(limit, base)
+            g = QRadialGradient(c, r * 1.45)
+            g.setColorAt(0.0, colour(palette.core, 0.95))
+            g.setColorAt(0.25, colour(palette.light, 0.92))
+            g.setColorAt(0.55, colour(palette.mid, 0.9))
+            g.setColorAt(0.85, colour(edge, 0.85))
+            g.setColorAt(1.0, colour(edge, 0.6))
+            p.setBrush(QBrush(g))
+            p.drawPath(blob(c, r, body))
+
+            # 3. a lighter current moving inside it
+            g = QRadialGradient(c, r)
+            g.setColorAt(0.0, colour(palette.light, 0.55 + 0.3 * level))
+            g.setColorAt(1.0, colour(palette.mid, 0.0))
+            p.setBrush(QBrush(g))
+            p.drawPath(blob(c, r * 0.72, inner))
+
+            # 4. gold highlights: light catching parts of the edge, drifting round
+            shine = QConicalGradient(c, (t * 40) % 360)
+            for stop, a in ((0.0, 0.9), (0.12, 0.0), (0.4, 0.0), (0.5, 0.75), (0.62, 0.0),
+                            (0.85, 0.0), (1.0, 0.9)):
+                shine.setColorAt(stop, colour(palette.gold, a * (0.75 + 0.25 * level)))
+            gold_path = blob(c, r * 1.01, body + 0.04 * (gold - 1.0))  # rides the edge
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
+            p.setPen(QPen(QBrush(shine), 7 + 6 * level))     # a soft golden glow...
+            p.setOpacity(0.25)
+            p.drawPath(gold_path)
+            p.setOpacity(1.0)
+            p.setPen(QPen(QBrush(shine), 1.8 + 1.5 * level))  # ...and a fine bright line
+            p.drawPath(gold_path)
+            p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
+
+            # 5. a small pale-blue heart that brightens with the voice
+            p.setPen(Qt.PenStyle.NoPen)
+            heart = base * (0.3 + 0.2 * level)
             g = QRadialGradient(c, heart)
-            g.setColorAt(0.0, colour(palette.core, 0.9))
+            g.setColorAt(0.0, colour(palette.core, 0.65 + 0.3 * level))
             g.setColorAt(1.0, colour(palette.core, 0.0))
             p.setBrush(QBrush(g))
             p.drawEllipse(c, heart, heart)

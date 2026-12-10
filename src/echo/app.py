@@ -646,6 +646,48 @@ def build_knowledge(settings: Settings, registry: SkillRegistry, access=None):
     return context
 
 
+def build_orb(settings: Settings, ears, mouth, brain) -> None:
+    """The blue light on screen (Phase 6). Optional: without PySide6 or if it fails to
+    start, Echo simply runs without it."""
+    if not settings.orb.enabled or os.name != "nt":
+        return
+    try:
+        import PySide6  # noqa: F401
+    except ImportError:
+        log.info("orb: off (install the orb extra: pip install -e .[orb])")
+        return
+    import atexit
+
+    from echo.ui.orb import OrbState
+    from echo.ui.presence import OrbPresence, set_presence
+
+    try:
+        orb = OrbPresence(awake=lambda: not getattr(ears, "asleep", False),
+                          size=settings.orb.size)
+    except Exception:
+        log.exception("orb: could not start; carrying on without it")
+        return
+    set_presence(orb)
+    atexit.register(orb.stop)
+    tts = getattr(mouth, "tts", None)
+    if tts is not None and hasattr(tts, "on_level"):
+        tts.on_level = orb.set_level   # the orb pulses with the voice
+    say, respond = mouth.say, brain.respond
+
+    def say_with_orb(text: str) -> None:
+        with orb.busy(OrbState.SPEAKING):
+            say(text)
+
+    def respond_with_orb(conversation):
+        with orb.busy(OrbState.THINKING):
+            return respond(conversation)
+
+    mouth.say = say_with_orb
+    brain.respond = respond_with_orb
+    if hasattr(ears, "say"):
+        ears.say = mouth.say   # the wake greeting and "Yes?" pulse too
+
+
 def build_assistant(settings: Settings, text_mode: bool = False) -> Assistant:
     notices = ServiceNotices(settings.notices.spoken, settings.notices.usage_warning)
     registry = register_builtin_skills(SkillRegistry())
@@ -676,6 +718,9 @@ def build_assistant(settings: Settings, text_mode: bool = False) -> Assistant:
     executor = ToolExecutor(registry, policy)
     brain = build_brain(settings, executor, registry, notices, context_provider)
     build_agent(settings, registry, policy, brain, ears, mouth, control)
+
+    if not text_mode:
+        build_orb(settings, ears, mouth, brain)
 
     episodes = getattr(context_provider, "episodes", None)
     if episodes is not None:

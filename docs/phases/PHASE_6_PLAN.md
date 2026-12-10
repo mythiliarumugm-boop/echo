@@ -1,6 +1,6 @@
 # Phase 6+ — Show it, study with it, apply with it (v1.1 → v1.3)
 
-Status: **Planned** · Written: 2026-12-10 · Previous: [Phase 5](PHASE_5_PLAN.md) (v1.0)
+Status: **Phase 6 in progress** (the orb is built and hooked into Echo; the mic ripple and demo video are next) · Written: 2026-12-10 · Previous: [Phase 5](PHASE_5_PLAN.md) (v1.0)
 
 ## Why this order
 Echo is mainly a **portfolio project**: most people will see the README and a short demo, not run the code. So the order is:
@@ -19,7 +19,7 @@ Each phase ships on its own and is small enough to finish in a few sessions.
 ---
 
 ## Phase 6 — The orb (v1.1)
-An original glowing orb that appears in the middle of the screen when Echo wakes. **The orb itself pulses with Echo's voice**: the window stays still and only the shape moves, like the voice mode of chat assistants. The design is Echo's own, not a copy of any film's interface.
+An original, **shapeless** blue light (layers of light whose edges keep flowing, not a ball) that appears in the middle of the screen when Echo wakes. **The orb itself pulses with Echo's voice**: the window stays still and only the shape moves, like the voice mode of chat assistants. The design is Echo's own, not a copy of any film's interface.
 
 ### States
 | Echo is… | The orb |

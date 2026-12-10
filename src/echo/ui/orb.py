@@ -46,14 +46,14 @@ BLUE = Palette()
 
 # -- the maths, kept free of Qt so it can be tested anywhere -----------------------------
 def loudness(samples: np.ndarray) -> float:
-    """0..1 loudness of a chunk of audio (RMS, scaled so speech lands around 0.3–0.9)."""
+    """0..1 loudness of a chunk of audio (RMS, scaled so speech lands around 0.3–0.8)."""
     if samples.size == 0:
         return 0.0
     data = samples.astype(np.float32)
     if samples.dtype == np.int16:
         data /= 32768.0
     rms = float(np.sqrt(np.mean(np.square(data))))
-    return min(1.0, rms * 6.0)
+    return min(1.0, rms * 4.5)
 
 
 class Smoother:
@@ -83,15 +83,57 @@ def glow_scale(state: OrbState, level: float, t: float) -> float:
             return 1.0
 
 
+# -- the shape: a blob of light that keeps changing ------------------------------------
+# Each layer is a wobbly outline: r(angle) = 1 + a sum of slow waves around the edge.
+LAYERS = (  # (waves as (count, strength, speed, phase), colour key, opacity)
+    (((2, 0.10, 0.55, 0.0), (3, 0.07, -0.8, 1.3), (5, 0.04, 1.3, 2.1)), "outer", 0.42),
+    (((2, 0.09, -0.7, 2.4), (4, 0.06, 1.1, 0.4), (6, 0.03, -1.6, 1.7)), "inner", 0.34),
+    (((3, 0.08, 0.9, 4.0), (5, 0.05, -1.2, 3.1), (7, 0.03, 2.0, 0.9)), "ring", 0.28),
+)
+
+
+def blob_radii(waves, angles: np.ndarray, t: float, state: OrbState,
+               level: float) -> np.ndarray:
+    """Radius (1.0 = resting) at each angle. More voice = bigger, livelier waves;
+    thinking = faster swirl."""
+    speed = {OrbState.THINKING: 2.4, OrbState.SPEAKING: 1.4}.get(state, 1.0)
+    wild = 1.0 + (1.6 * level if state in (OrbState.SPEAKING, OrbState.LISTENING) else 0.0)
+    r = np.ones_like(angles)
+    for count, strength, wave_speed, phase in waves:
+        r += strength * wild * np.sin(count * angles + wave_speed * speed * t + phase)
+    return np.clip(r, 0.6, 1.45)
+
+
 # -- the window ------------------------------------------------------------------------
 def make_orb(size: int = 260, palette: Palette = BLUE):
     """Create the orb window (PySide6 must be installed and a QApplication running)."""
     from PySide6.QtCore import QPointF, Qt, QTimer
-    from PySide6.QtGui import QBrush, QColor, QGuiApplication, QPainter, QPen, QRadialGradient
+    from PySide6.QtGui import (
+        QBrush,
+        QColor,
+        QGuiApplication,
+        QPainter,
+        QPainterPath,
+        QRadialGradient,
+    )
     from PySide6.QtWidgets import QWidget
+
+    angles = np.linspace(0, 2 * math.pi, 120, endpoint=False)
+    cos, sin = np.cos(angles), np.sin(angles)
 
     def colour(rgb: tuple[int, int, int], alpha: float) -> QColor:
         return QColor(*rgb, max(0, min(255, int(alpha * 255))))
+
+    def blob(c: QPointF, radius: float, radii: np.ndarray) -> QPainterPath:
+        xs, ys = c.x() + radius * radii * cos, c.y() + radius * radii * sin
+        path = QPainterPath(QPointF(xs[0], ys[0]))
+        n = len(xs)
+        for i in range(n):  # smooth curve through the points (midpoint quadratic)
+            j = (i + 1) % n
+            path.quadTo(QPointF(xs[j], ys[j]),
+                        QPointF((xs[j] + xs[(j + 1) % n]) / 2, (ys[j] + ys[(j + 1) % n]) / 2))
+        path.closeSubpath()
+        return path
 
     class Orb(QWidget):
         def __init__(self) -> None:
@@ -107,8 +149,9 @@ def make_orb(size: int = 260, palette: Palette = BLUE):
             self.level = 0.0           # 0..1, set from any thread
             self._smooth = Smoother()
             self._start = time.monotonic()
+            self._placed: OrbState | None = None
             self.resize(size, size)
-            self._center_on_screen()
+            self._place()
             self._timer = QTimer(self)
             self._timer.timeout.connect(self._tick)
             self._timer.start(16)      # ~60 frames a second
@@ -116,13 +159,22 @@ def make_orb(size: int = 260, palette: Palette = BLUE):
         def set_state(self, state: OrbState) -> None:
             self.state = state
 
-        def _center_on_screen(self) -> None:
+        def _place(self) -> None:
+            """Middle of the screen; a small corner badge during screen tasks."""
             screen = QGuiApplication.primaryScreen().availableGeometry()
-            self.move(screen.center().x() - self.width() // 2,
-                      screen.center().y() - self.height() // 2)
+            if self.state is OrbState.WORKING:
+                small = max(80, size // 3)
+                self.resize(small, small)
+                self.move(screen.right() - small - 16, screen.bottom() - small - 16)
+            else:
+                self.resize(size, size)
+                self.move(screen.center().x() - size // 2, screen.center().y() - size // 2)
+            self._placed = self.state
 
         def _tick(self) -> None:
             visible = self.state is not OrbState.HIDDEN
+            if visible and (self._placed is OrbState.WORKING) != (self.state is OrbState.WORKING):
+                self._place()
             if visible != self.isVisible():
                 self.setVisible(visible)
                 if visible:
@@ -136,50 +188,65 @@ def make_orb(size: int = 260, palette: Palette = BLUE):
             level = self._smooth.value
             scale = glow_scale(self.state, level, t)
             c = QPointF(self.width() / 2, self.height() / 2)
-            base = self.width() * 0.22
+            base = self.width() * 0.22 * scale
             p = QPainter(self)
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
             p.setPen(Qt.PenStyle.NoPen)
-            accent = palette.error if self.state is OrbState.ERROR else palette.outer
+            p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)  # light adds up
+            colours = {"outer": palette.error if self.state is OrbState.ERROR else palette.outer,
+                       "inner": palette.inner, "ring": palette.ring}
 
-            # 1. the soft outer glow
-            r = min(self.width() / 2, base * 2.1 * scale)
-            g = QRadialGradient(c, r)
-            g.setColorAt(0.0, colour(palette.inner, 0.55))
-            g.setColorAt(0.45, colour(accent, 0.28 + 0.25 * level))
-            g.setColorAt(1.0, colour(accent, 0.0))
+            for waves, key, opacity in LAYERS:
+                radii = blob_radii(waves, angles, t, self.state, level)
+                rgb = colours[key]
+                # a soft edge: the same shape a few times, bigger and fainter
+                for k, (grow, fade) in enumerate(((1.55, 0.10), (1.3, 0.18), (1.1, 0.3),
+                                                  (1.0, 1.0))):
+                    radius = min(self.width() * 0.48 / 1.6, base * grow)
+                    g = QRadialGradient(c, radius * 1.6)
+                    alpha = opacity * fade * (0.8 + 0.4 * level)
+                    g.setColorAt(0.0, colour(palette.core if k == 3 else rgb, alpha))
+                    g.setColorAt(0.55, colour(rgb, alpha * 0.8))
+                    g.setColorAt(1.0, colour(rgb, 0.0))
+                    p.setBrush(QBrush(g))
+                    p.drawPath(blob(c, radius, radii))
+
+            # a small bright heart that flickers with the voice
+            heart = base * (0.35 + 0.2 * level)
+            g = QRadialGradient(c, heart)
+            g.setColorAt(0.0, colour(palette.core, 0.9))
+            g.setColorAt(1.0, colour(palette.core, 0.0))
             p.setBrush(QBrush(g))
-            p.drawEllipse(c, r, r)
-
-            # 2. the bright core
-            core = base * (0.8 + 0.25 * (scale - 1.0))
-            g = QRadialGradient(c, core)
-            g.setColorAt(0.0, colour(palette.core, 1.0))
-            g.setColorAt(0.5, colour(palette.inner, 0.95))
-            g.setColorAt(1.0, colour(accent, 0.0))
-            p.setBrush(QBrush(g))
-            p.drawEllipse(c, core, core)
-
-            # 3. rings: a swirl while thinking, ripples while listening or speaking
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            if self.state is OrbState.THINKING:
-                for i in range(3):
-                    pen = QPen(colour(palette.ring, 0.75 - 0.2 * i), 3)
-                    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-                    p.setPen(pen)
-                    rr = base * (1.25 + 0.18 * i)
-                    start = int((t * (140 + 60 * i)) % 360 * 16)
-                    p.drawArc(int(c.x() - rr), int(c.y() - rr), int(2 * rr), int(2 * rr),
-                              start, 80 * 16)
-            elif self.state in (OrbState.LISTENING, OrbState.SPEAKING):
-                for i in range(2):
-                    phase = (t * 0.8 + i / 2) % 1.0
-                    rr = base * (1.0 + 0.9 * phase) * (1.0 + 0.3 * level)
-                    p.setPen(QPen(colour(palette.ring, (1 - phase) * (0.25 + 0.5 * level)), 2))
-                    p.drawEllipse(c, rr, rr)
+            p.drawEllipse(c, heart, heart)
             p.end()
 
     return Orb()
+
+
+def run_orb_process(state_value, level_value, size: int = 260) -> None:
+    """Entry point of the orb's own process: show whatever state Echo shares with it.
+    Ends by itself when Echo does."""
+    import multiprocessing
+
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication
+
+    states = list(OrbState)
+    app = QApplication.instance() or QApplication([])
+    orb = make_orb(size)
+    parent = multiprocessing.parent_process()
+
+    def sync() -> None:
+        if parent is not None and not parent.is_alive():
+            app.quit()
+            return
+        orb.state = states[max(0, min(len(states) - 1, state_value.value))]
+        orb.level = level_value.value
+
+    timer = QTimer()
+    timer.timeout.connect(sync)
+    timer.start(20)
+    app.exec()
 
 
 def _no_activate(hwnd: int) -> None:

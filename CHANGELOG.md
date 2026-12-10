@@ -3,6 +3,11 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Fixed
+- Finding files by spoken name: "homework 5" now finds `HW5.pdf` (also `hw_5`, `Homework 05`, but not `HW15`); likewise lecture/lec and chapter/ch. Before, single digits were ignored.
+- Vague file requests ("show my hw5") work: Echo searches every allowed folder, opens the best match straight away (documents before code or zip files) and names one or two other close matches. It never asks where a file is.
+- When no file name matches, Echo lists the closest names instead of "not found" (spelling slips are fine; a number you say must be in the name).
+- Daily-limit notices no longer promise a reset "in about 2 minutes" when only a little of a rolling limit frees up. OpenRouter's free daily limit now says when it resets (midnight UTC).
 
 ## [1.0.0] - 2026-12-09
 The desktop agent. Evaluation: 4 of 5 tasks passed with 0 unconfirmed risky actions; task 1 (moving homework PDFs into a new folder) is still to be retested, because the free daily quota ran out. See the [results](docs/phases/PHASE_5_PLAN.md).

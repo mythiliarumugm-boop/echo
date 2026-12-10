@@ -227,3 +227,40 @@ def test_reading_a_private_file_by_name_says_it_is_private(home):
     out = ex.execute("read_file", {"file": "visa"})
     assert "exists, but it looks like a private document" in out
     assert "couldn't find" in ex.execute("read_file", {"file": "unicorn"})
+
+
+@pytest.mark.parametrize("query, expected", [
+    ("homework 5", "HW5.pdf"),
+    ("homework 5 pdf", "HW5.pdf"),
+    ("hw 5", "HW5.pdf"),
+    ("HW5", "HW5.pdf"),
+    ("lecture 3", "Lec_03 Trees.pdf"),
+])
+def test_spoken_names_find_short_file_names(tmp_path, query, expected):
+    for name in ("HW5.pdf", "HW15.pdf", "HW1 Intro.pdf", "Lec_03 Trees.pdf", "Lec_13.pdf"):
+        (tmp_path / name).write_text("x", encoding="utf-8")
+    access = FileAccess([tmp_path])
+    assert access.find(query)[0].path.name == expected
+    exact = [e.path.name for e in access.find(query, require_all=True)]
+    assert exact == [expected]  # not HW15.pdf or Lec_13.pdf
+
+
+def test_no_match_lists_the_closest_names_instead(tmp_path):
+    for name in ("HW6 Graphs.pdf", "Lec_03 Trees.pdf", "groceries.txt"):
+        (tmp_path / name).write_text("x", encoding="utf-8")
+    access = FileAccess([tmp_path])
+    near = [e.path.name for e in access.closest("homework6 grpahs")]
+    assert near and near[0] == "HW6 Graphs.pdf" and "groceries.txt" not in near
+    _, ex = skills(access)
+    out = ex.execute("find_files", {"query": "homwork6grafs"})
+    assert "closest" in out and "HW6 Graphs.pdf" in out
+
+
+def test_documents_first_and_suggestions_keep_the_number(tmp_path):
+    for name in ("HW5.c", "HW5 (C).pdf", "Zoom Workplace.lnk", "HW6 Graphs.pdf"):
+        (tmp_path / name).write_text("x", encoding="utf-8")
+    access = FileAccess([tmp_path])
+    assert access.find("show my hw5")[0].path.name == "HW5 (C).pdf"
+    near = [e.path.name for e in access.closest("homwork5")]
+    assert near[0] == "HW5 (C).pdf" and "Zoom Workplace.lnk" not in near
+    assert "HW6 Graphs.pdf" not in near

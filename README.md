@@ -1,13 +1,19 @@
 # E.C.H.O. — Enhanced Computer Helping Operator
 
+<p align="center">
+  <img src="docs/media/orb.gif" alt="Echo's orb: a shapeless blue light with a gold rim that breathes while listening, swirls while thinking and pulses with Echo's voice" width="240">
+  <br><em>Echo's orb: it listens, thinks, then pulses with Echo's real voice.</em>
+</p>
+
 A voice-first AI assistant for Windows. You talk, Echo listens, thinks with a cloud LLM (with offline fallbacks), acts through skills, remembers what matters to you, and answers out loud. The long-term goal is an assistant that can safely operate your desktop on its own.
 
-> **Status: the desktop agent (Phase 5) is built; v1.0 follows its final evaluation.** Echo now sleeps until "Hey Echo, come online", and can carry out whole tasks in your apps by looking at the screen, typing and clicking. It asks first before anything risky. See the [roadmap](docs/PRODUCT_PLAN.md#8-roadmap).
+> **Status: v1.0 is out** (the desktop agent), and **Phase 6 has started**: Echo now has an on-screen orb. Echo sleeps until "Hey Echo, come online", answers by voice, finds and opens your files, and can carry out whole tasks in your apps by looking at the screen, typing and clicking. It asks first before anything risky. See the [roadmap](docs/PRODUCT_PLAN.md#8-roadmap).
 
 ## What Echo can do
 
 | Ask | What happens |
 |---|---|
+| "Hey Echo, come online" | The orb appears in the middle of the screen: listening, thinking, then pulsing as Echo speaks |
 | "Tell me about black holes" | Answered by the language model (Groq `gpt-oss-120b`, about 0.4 s) |
 | "What time is it?" · "Open YouTube" · "Open Notepad" · "Search for Python tutorials" | Runs a skill |
 | "Remember that my sister Priya's birthday is on 3 June" | Saves a personal fact locally (passwords and card numbers are refused) |

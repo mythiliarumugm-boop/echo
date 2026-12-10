@@ -4,7 +4,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 ### Added: the desktop agent (Phase 5, [plan and results](docs/phases/PHASE_5_PLAN.md))
-- **Screen tasks:** "Echo, open Notepad, write a shopping list and save it as list.txt". The new `do_task_on_screen` tool runs a step-by-step loop: the model looks at the window, acts, then looks again to check, until the task is done. Each task has at most 15 actions and 180 s of working time (`[agent]`).
+- **Screen tasks:** "Echo, open Notepad, write a shopping list and save it as list.txt". The new `do_task_on_screen` tool runs a step-by-step loop: the model looks at the window, acts, then looks again to check, until the task is done. Each task has at most 25 actions and 240 s of working time (`[agent]`).
 - **Seeing the screen** (5.1): the window in front is read with Windows UI Automation into a short numbered list ("[7] button 'Save'"), so no screenshots are needed. Secrets are hidden, private windows are never captured, and line breaks show as ⏎.
 - **Hands** (5.2): click, type, keys, scroll and switch window, through the normal permission checks and audit log. Echo stops at once if another window comes to the front mid-action.
 - **Stopping:** say "stop" / "Echo, stop" (heard offline while a task runs) or press Ctrl+Alt+E. In the live test, the stop took effect within 2–5 ms, even mid-typing.
@@ -25,9 +25,14 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ### Fixed
 - A plain "yes" now answers Echo's questions without saying "Echo" first. In push-to-talk mode, nothing is sent online without the key.
-- A short per-minute rate limit is now waited out (up to 20 s) instead of dropping to the backup and then to offline mode.
+- A short per-minute rate limit is now waited out (up to 45 s) instead of dropping to the backup and then to offline mode.
 - Echo can no longer say "All done" after a screen task that didn't finish: the task's own report is what Echo says.
 - Echo does every part of a request with several parts ("make a folder and move the PDFs into it") instead of stopping after the first.
+- File work (folders, moving files) is done with the file tools, never by clicking through File Explorer. A request can now take up to 8 tool steps instead of 5.
+- When several windows match, a screen task uses the one it opened, not one of yours (for example, your own Chrome window).
+- Word's save screens are handled by a new `save_file_as` step.
+- A screen task counts as finished when the model says `success` as text ("true") as well as a true/false value.
+- An empty reply from the model is retried, and a screen task waits out a per-minute limit instead of switching to the backup model mid-task.
 
 ### Added (Phase 4)
 - Scanned / image-only PDFs (Phase 4.1): pages without a text layer are read with **Windows' built-in OCR** (local, free; `[knowledge].ocr`, new `ocr` extra). Pages with too little recognised text (handwriting, photos) are dropped. Passages are labelled "page N (scanned)". PDFs previously skipped as "no text found" are re-checked once. Tested on the user's lecture slides, e.g. *"A method is a function associated with a specific object…"*.

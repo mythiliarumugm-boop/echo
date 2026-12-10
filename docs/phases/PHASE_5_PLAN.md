@@ -65,7 +65,7 @@ Today Echo runs **one skill per request**. Phase 5 adds **multi-step tasks**, in
 | 5.2 ✅ | **Action primitives:** click, type, keys, scroll and focus by element number. Password fields blocked. Every action audited | Unit tests with a fake UI ✅. Live: type and save a file ✅ (3/3, in Echo's own test window: see below) |
 | 5.3 ✅ | **Agent loop:** plan → observe → act → verify, with budgets, retry/replan, and "Echo, stop" and the hotkey wired in. **Pauses while you use the keyboard or mouse** (real input, not Echo's own). Acts only in the task's own windows (rule 7) | Completes a 3-step Notepad task. Stops within 1 s on the hotkey |
 | 5.4 ✅ | **Safety layer:** risky-action detection, blocked contexts, autonomy levels, screen-text-as-data, step log | Red-team tests: a page that says "ignore instructions", password fields, a buy button. All refused or asked |
-| 5.5 | **Evaluation and release:** 5 scripted multi-app tasks (below), measured over 3 runs each. Docs, then **v1.0** | 5/5 tasks completed, **zero unconfirmed risky actions** |
+| 5.5 ✅ (4/5, task 1 to retest) | **Evaluation and release:** 5 scripted multi-app tasks (below), measured over 3 runs each. Docs, then **v1.0** | 5/5 tasks completed, **zero unconfirmed risky actions** |
 
 ### The 5 evaluation tasks
 1. Find this week's homework PDFs in Downloads, create a `CS240` folder, and move them there (with a confirmation).

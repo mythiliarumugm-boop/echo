@@ -118,7 +118,7 @@ def test_agent_settings():
     cfg = load_settings().agent
     assert cfg.autonomy == "ask_risky"
     assert cfg.trusted_apps == ("notepad", "explorer", "winword", "chrome")
-    assert cfg.cloud_screenshots and cfg.max_steps == 15
+    assert cfg.cloud_screenshots and cfg.max_steps == 25
     with pytest.raises(ConfigError):
         AgentConfig(autonomy="do_anything")
 

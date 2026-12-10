@@ -215,6 +215,6 @@ trusted_apps = ["notepad", "explorer", "winword", "chrome"]
 # Echo reads windows as text (button names, fields). Only when a window describes too
 # little of itself is a screenshot sent to a cloud vision model.
 cloud_screenshots = true
-max_steps = 15
-max_seconds = 180
+max_steps = 25
+max_seconds = 240
 keep_screenshots_days = 7      # agent screenshots stay on this PC (data/agent/screens)

@@ -122,7 +122,7 @@ def test_extra_body_merges_with_model_routing(executor, registry):
 
 
 def test_openai_brain_stops_after_max_rounds(executor, registry):
-    loop = [_completion(tool_calls=[_tool_call(f"c{i}", "get_time", {})]) for i in range(5)]
+    loop = [_completion(tool_calls=[_tool_call(f"c{i}", "get_time", {})]) for i in range(8)]
     brain, _ = make_brain(executor, registry, loop)
     assert "more steps" in ask(brain, "loop forever")
 

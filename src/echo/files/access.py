@@ -44,6 +44,41 @@ class AccessDenied(Exception):
     """A path outside the allowed folders, excluded, sensitive, or not found."""
 
 
+
+# Spoken words and the short forms used in file names ("homework 5" -> HW5.pdf).
+ALIASES: dict[str, tuple[str, ...]] = {
+    "homework": ("hw",), "hw": ("homework",),
+    "assignment": ("assign", "hw"), "lecture": ("lec",), "lec": ("lecture",),
+    "chapter": ("ch",), "ch": ("chapter",), "project": ("proj",),
+    "exercise": ("ex",), "number": ("no",),
+}
+_EDGE_L, _EDGE_R = r"(?<![a-z0-9])", r"(?![a-z0-9])"
+
+
+def _search_terms(query: str) -> list[tuple[re.Pattern[str], re.Pattern[str]]]:
+    """(loose, whole-token) patterns per search term. A word followed by a number
+    becomes one term, so "homework 5" matches HW5.pdf, hw_5.pdf and Homework 05.pdf
+    but not HW15.pdf."""
+    raw = [w for w in re.split(r"[\s_\-.,()]+", query.lower()) if w]
+    terms: list[str] = []
+    i = 0
+    while i < len(raw):
+        word = raw[i]
+        if word.isdigit():
+            terms.append(rf"(?<!\d)0*{int(word)}(?!\d)")
+            i += 1
+            continue
+        names = "|".join(re.escape(w) for w in (word, *ALIASES.get(word, ())))
+        if i + 1 < len(raw) and raw[i + 1].isdigit():
+            terms.append(rf"(?:{names})[\s_\-.#]*0*{int(raw[i + 1])}(?!\d)")
+            i += 2
+            continue
+        if len(word) > 1:
+            terms.append(rf"(?:{names})")
+        i += 1
+    return [(re.compile(t), re.compile(_EDGE_L + t + _EDGE_R)) for t in terms]
+
+
 @dataclass(frozen=True)
 class Entry:
     path: Path
@@ -188,19 +223,18 @@ class FileAccess:
     def find(self, query: str, limit: int = 15, kind: str = "",
              require_all: bool = False) -> list[Entry]:
         """Files whose name matches the words in `query` (all words first, then most words)."""
-        words = [w for w in re.split(r"[\s_\-.,()]+", query.lower()) if len(w) > 1]
+        terms = _search_terms(query)
         kind = kind.lower().lstrip(".")
         scored = []
         for e in self.all_files():
             name = e.path.name.lower()
             if kind and not name.endswith("." + kind):
                 continue
-            hits = sum(1 for w in words if w in name)
-            if words and (hits == 0 or (require_all and hits < len(words))):
+            hits = sum(1 for loose, _ in terms if loose.search(name))
+            if terms and (hits == 0 or (require_all and hits < len(terms))):
                 continue
-            tokens = set(re.split(r"[\s_\-.,()\[\]]+", name))
-            whole = sum(1 for w in words if w in tokens)
-            scored.append((hits / max(1, len(words)), whole, e.modified, e))
+            whole = sum(1 for _, exact in terms if exact.search(name))
+            scored.append((hits / max(1, len(terms)), whole, e.modified, e))
         scored.sort(key=lambda t: t[:3], reverse=True)
         return [t[3] for t in scored[:limit]]
 

@@ -227,3 +227,19 @@ def test_reading_a_private_file_by_name_says_it_is_private(home):
     out = ex.execute("read_file", {"file": "visa"})
     assert "exists, but it looks like a private document" in out
     assert "couldn't find" in ex.execute("read_file", {"file": "unicorn"})
+
+
+@pytest.mark.parametrize("query, expected", [
+    ("homework 5", "HW5.pdf"),
+    ("homework 5 pdf", "HW5.pdf"),
+    ("hw 5", "HW5.pdf"),
+    ("HW5", "HW5.pdf"),
+    ("lecture 3", "Lec_03 Trees.pdf"),
+])
+def test_spoken_names_find_short_file_names(tmp_path, query, expected):
+    for name in ("HW5.pdf", "HW15.pdf", "HW1 Intro.pdf", "Lec_03 Trees.pdf", "Lec_13.pdf"):
+        (tmp_path / name).write_text("x", encoding="utf-8")
+    access = FileAccess([tmp_path])
+    assert access.find(query)[0].path.name == expected
+    exact = [e.path.name for e in access.find(query, require_all=True)]
+    assert exact == [expected]  # not HW15.pdf or Lec_13.pdf

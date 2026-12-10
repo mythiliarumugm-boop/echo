@@ -99,7 +99,8 @@ def test_failure_message_names_backup_and_reset_and_is_spoken_once():
                          "the OpenRouter language model")
     msgs = n.drain()
     assert msgs == ["Heads up: I've used up today's free Groq language model limit, so I'm "
-                    "using the OpenRouter language model for now. It resets in about 7 minutes."]
+                    "using the OpenRouter language model for now. A little frees up in about 7 "
+                    "minutes, but it may run out again soon."]
     assert n.drain() == []
 
 
@@ -186,3 +187,14 @@ def test_fallback_stt_reports_next_engine():
         "Heads up: Groq speech recognition is rate limiting me for a moment, "
         "so I'm using my offline speech engine for now. It should clear in under a minute."
     ]
+
+
+def test_openrouter_daily_limit_resets_at_midnight_utc():
+    import datetime as dt
+
+    from echo.core.notices import _seconds_to_utc_midnight
+
+    f = classify(RateLimitError("Rate limit exceeded: free-models-per-day. Add 10 credits"))
+    assert f.kind is FailureKind.RATE_LIMIT_DAY and 0 < f.reset_seconds <= 86400
+    now = dt.datetime(2026, 12, 10, 22, 30, tzinfo=dt.UTC)
+    assert _seconds_to_utc_midnight(now) == 90 * 60

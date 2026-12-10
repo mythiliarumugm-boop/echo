@@ -9,6 +9,7 @@ Each (service, kind) is announced at most once per session.
 
 from __future__ import annotations
 
+import datetime as dt
 import logging
 import re
 from collections.abc import Mapping
@@ -85,6 +86,12 @@ def _root_cause(exc: BaseException) -> BaseException:
     return exc
 
 
+def _seconds_to_utc_midnight(now: dt.datetime | None = None) -> float:
+    now = now or dt.datetime.now(dt.UTC)
+    midnight = (now + dt.timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    return (midnight - now).total_seconds()
+
+
 def classify(exc: BaseException) -> Failure:
     """Work out what went wrong without importing any provider SDK."""
     root = _root_cause(exc)
@@ -96,10 +103,12 @@ def classify(exc: BaseException) -> Failure:
     if status == 429 or "ratelimit" in name.lower() or "rate limit" in lowered:
         headers: Mapping[str, str] = getattr(getattr(root, "response", None), "headers", {}) or {}
         reset = parse_duration(headers.get("retry-after"))
-        daily = any(k in lowered for k in ("per day", "(rpd)", "(tpd)", "daily"))
+        daily = any(k in lowered for k in ("per day", "per-day", "(rpd)", "(tpd)", "daily"))
         if reset is None:  # Groq also puts it in the message: "Please try again in 7m12.5s."
             m = re.search(r"try again in ([0-9hms.]+)", message)
             reset = parse_duration(m.group(1).rstrip(".")) if m else None
+        if reset is None and "free-models-per-day" in lowered:  # OpenRouter: midnight UTC
+            reset = _seconds_to_utc_midnight()
         kind = FailureKind.RATE_LIMIT_DAY if daily else FailureKind.RATE_LIMIT_MINUTE
         return Failure(kind, reset, message[:200])
     if status in (401, 403) or "authentication" in name.lower() or "invalid api key" in lowered:
@@ -165,6 +174,9 @@ class ServiceNotices:
         match failure.kind:
             case FailureKind.RATE_LIMIT_DAY:
                 head = f"Heads up: I've used up today's free {service} limit{then}."
+                if failure.reset_seconds is not None and failure.reset_seconds < 3600:
+                    # A rolling daily limit: a little frees up soon, then runs out again.
+                    return head + f" A little frees up {wait}, but it may run out again soon."
                 return head + (f" It resets {wait}." if wait else "")
             case FailureKind.RATE_LIMIT_MINUTE:
                 head = f"Heads up: {service} is rate limiting me for a moment{then}."

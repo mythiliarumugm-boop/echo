@@ -225,3 +225,9 @@ cloud_screenshots = true
 max_steps = 25
 max_seconds = 240
 keep_screenshots_days = 7      # agent screenshots stay on this PC (data/agent/screens)
+
+[orb]
+# The blue light in the middle of the screen: hidden while Echo sleeps, breathing while it
+# listens, swirling while it thinks, pulsing with its voice. Needs the `orb` extra (PySide6).
+enabled = true
+size = 260   # pixels; it moves to a small corner badge during screen tasks

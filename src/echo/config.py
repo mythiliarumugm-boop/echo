@@ -176,6 +176,13 @@ AUTONOMY_LEVELS = ("ask_each_step", "ask_risky", "trusted_apps")
 
 
 @dataclass(frozen=True)
+class OrbConfig:
+    """Phase 6: the blue light on screen that listens, thinks and pulses with the voice."""
+    enabled: bool = True
+    size: int = 260   # pixels; it shrinks to a corner during screen tasks
+
+
+@dataclass(frozen=True)
 class Settings:
     assistant: AssistantConfig = field(default_factory=AssistantConfig)
     audio: AudioConfig = field(default_factory=AudioConfig)
@@ -191,6 +198,7 @@ class Settings:
     listen: ListenConfig = field(default_factory=ListenConfig)
     accounts: AccountsConfig = field(default_factory=AccountsConfig)
     agent: AgentConfig = field(default_factory=AgentConfig)
+    orb: OrbConfig = field(default_factory=OrbConfig)
 
 
 def resolve_path(value: str) -> Path:
@@ -245,4 +253,5 @@ def load_settings(path: str | Path | None = None) -> Settings:
         listen=_build(ListenConfig, "listen", data),
         accounts=_build(AccountsConfig, "accounts", data),
         agent=_build(AgentConfig, "agent", data),
+        orb=_build(OrbConfig, "orb", data),
     )

@@ -20,7 +20,7 @@ from echo.channels.base import InputChannel, OutputChannel
 from echo.config import PROJECT_ROOT, Settings, resolve_path
 from echo.core.conversation import Conversation
 from echo.core.executor import ToolExecutor
-from echo.core.notices import ServiceNotices
+from echo.core.notices import FailureKind, ServiceNotices, classify
 from echo.core.orchestrator import Assistant, greeting
 from echo.core.safety import PermissionPolicy
 from echo.errors import ConfigError
@@ -390,6 +390,10 @@ def make_agent_chat(brain: Brain):
                 return completion.choices[0].message
             except Exception as exc:
                 log.info("agent: %s failed: %s", llm.name, exc)
+                if classify(exc).kind is FailureKind.RATE_LIMIT_MINUTE:
+                    # The backups are much weaker at screen work: let the loop wait for
+                    # this model's minute to pass instead.
+                    raise
                 last_error = exc
         raise last_error  # type: ignore[misc]
 
@@ -423,7 +427,7 @@ def build_agent(settings: Settings, registry: SkillRegistry, policy: PermissionP
     desktop.should_stop = lambda: control.stopped
     session = AgentSession(reader, desktop, Guard(cfg.autonomy, tuple(cfg.trusted_apps)))
     tools = register_agent_skills(SkillRegistry(), session)
-    for name in sorted(OPENERS):
+    for name in sorted(OPENERS | {"take_note"}):
         if (skill := registry.get(name)) is not None:
             tools.register(skill)
     loop = AgentLoop(chat, ToolExecutor(tools, policy), tools, session, control,

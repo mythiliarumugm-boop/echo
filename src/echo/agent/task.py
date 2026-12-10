@@ -8,6 +8,7 @@ acting only in the task's own windows.
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable
 
 from echo.agent.control import StopListener, TaskControl
@@ -24,6 +25,15 @@ DESCRIPTION = (
     "asks you to DO something in an app that no other tool can do. NEVER use it for files "
     "or folders (find, create, move, delete): use the file tools. Pass the user's task "
     "in their own words, with every detail they gave.")
+
+
+# Moving, copying, renaming or deleting files and making folders is done with the file
+# tools (exact names, read back, Recycle Bin), never by clicking around File Explorer.
+FILE_WORK = re.compile(r"(?i)\b(?:move|copy|rename|delete|remove|organi[sz]e|sort)\b.{0,60}"
+                       r"\b(?:files?|folders?|pdfs?|documents?|photos?|downloads)\b"
+                       r"|\b(?:create|make|new)\b.{0,20}\bfolders?\b")
+APP_WORK = re.compile(r"(?i)\b(?:notepad|word|excel|powerpoint|chrome|edge|browser|outlook|"
+                      r"spotify|teams|settings|web ?page|website)\b")
 
 
 class ScreenTasks:
@@ -43,6 +53,9 @@ class ScreenTasks:
             return "What should I do on the screen?"
         if self.control.running:
             return "Not done: I'm already working on a task."
+        if FILE_WORK.search(task) and not APP_WORK.search(task):
+            return ("Not done: that's file work. Use the file tools instead: find_files or "
+                    "list_folder, create_folder, move_files, rename_file, delete_files.")
         self.control.begin()
         try:
             self.session.begin_task()

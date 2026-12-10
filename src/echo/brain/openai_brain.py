@@ -26,6 +26,9 @@ from echo.skills.base import Risk, SkillRegistry
 
 log = logging.getLogger(__name__)
 
+# Results of a skill that refused before doing anything: the model may still try another way.
+NOT_RUN = ("Not done:", "Not allowed:", "The user did not allow", "Error")
+
 
 def reply_from_tool_results(results: list[str]) -> str:
     """A short spoken reply built only from what the tools reported (no LLM needed)."""
@@ -59,7 +62,7 @@ class OpenAIBrain:
         model: str,
         system_prompt: str,
         client: Any | None = None,
-        max_tool_rounds: int = 5,
+        max_tool_rounds: int = 8,
         api_key: str | None = None,
         base_url: str | None = None,
         fallback_models: tuple[str, ...] = (),
@@ -69,7 +72,7 @@ class OpenAIBrain:
         notices: ServiceNotices | None = None,
         context_provider: Callable[[Conversation], str | None] | None = None,
         tool_selector=None,
-        max_rate_wait: float = 20.0,
+        max_rate_wait: float = 45.0,
     ) -> None:
         # On a per-minute rate limit, wait up to this long (per request) and try again,
         # instead of handing over to a backup that may itself be used up.
@@ -227,7 +230,8 @@ class OpenAIBrain:
                 self._last_tools = set(tools_run)
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": result})
                 skill = self.registry.get(call.function.name)
-                if skill is not None and skill.final_reply:
+                if (skill is not None and skill.final_reply
+                        and not result.startswith(NOT_RUN)):
                     return result  # its own words: the model can't turn "not done" into "done"
 
         return "Sorry, that request needed more steps than I'm allowed to take."

@@ -79,6 +79,24 @@ def _search_terms(query: str) -> list[tuple[re.Pattern[str], re.Pattern[str]]]:
     return [(re.compile(t), re.compile(_EDGE_L + t + _EDGE_R)) for t in terms]
 
 
+
+DOCUMENTS = (".pdf", ".docx", ".doc", ".pptx", ".ppt", ".txt", ".md", ".xlsx")
+
+
+def _is_document(name: str) -> bool:
+    """When names match equally well, a document beats code, zips and shortcuts."""
+    return name.lower().endswith(DOCUMENTS)
+
+
+def _squash(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", text.lower())
+
+
+def _short_forms(query: str) -> list[list[str]]:
+    """The query with each word swapped for its short forms ("homework 5" -> "hw 5")."""
+    words = query.lower().split()
+    return [[ALIASES[w][0] if w in ALIASES else w for w in words]]
+
 @dataclass(frozen=True)
 class Entry:
     path: Path
@@ -234,8 +252,30 @@ class FileAccess:
             if terms and (hits == 0 or (require_all and hits < len(terms))):
                 continue
             whole = sum(1 for _, exact in terms if exact.search(name))
-            scored.append((hits / max(1, len(terms)), whole, e.modified, e))
-        scored.sort(key=lambda t: t[:3], reverse=True)
+            scored.append((hits / max(1, len(terms)), whole, _is_document(name),
+                           e.modified, e))
+        scored.sort(key=lambda t: t[:4], reverse=True)
+        return [t[4] for t in scored[:limit]]
+
+    def closest(self, query: str, limit: int = 5, cutoff: float = 0.45) -> list[Entry]:
+        """Files whose names look most like `query`, for when nothing matches by word
+        ("hw5 grpahs" -> "HW6 Graphs.pdf"). Spelling slips and short forms are fine."""
+        from difflib import SequenceMatcher
+
+        wanted = {_squash(query)} | {_squash(" ".join(v)) for v in _short_forms(query)}
+        wanted.discard("")
+        scored = []
+        numbers = re.findall(r"\d+", query)
+        for e in self.all_files():
+            stem = _squash(e.path.stem)
+            if any(not re.search(rf"(?<!\d)0*{int(n)}(?!\d)", stem) for n in numbers):
+                continue  # "hw5" never suggests HW6 or Zoom
+            score = max((SequenceMatcher(None, w, stem).ratio() for w in wanted), default=0)
+            if score >= cutoff:
+                scored.append((score, _is_document(e.path.name), e.modified, e))
+        best = max((t[0] for t in scored), default=0)
+        # Names within 0.25 of the best count as equally close: documents go first.
+        scored.sort(key=lambda t: (t[0] >= best - 0.25, t[1], t[0], t[2]), reverse=True)
         return [t[3] for t in scored[:limit]]
 
     def hidden_matches(self, query: str) -> int:

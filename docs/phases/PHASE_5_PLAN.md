@@ -1,6 +1,6 @@
 # Phase 5 — The desktop agent (v1.0)
 
-Status: **In progress (5.1 and 5.2 done)** · Written: 2026-12-06 · Previous: [Phase 4](PHASE_4_PLAN.md) (v0.5, release pending the voice check)
+Status: **Done (v1.0 released 2026-12-09)** · Written: 2026-12-06 · Next: [Phase 6+](PHASE_6_PLAN.md) · Previous: [Phase 4](PHASE_4_PLAN.md) (v0.5, release pending the voice check)
 
 ## Decisions (2026-12-06)
 | Topic | Decision |

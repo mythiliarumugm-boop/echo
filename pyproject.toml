@@ -29,6 +29,8 @@ ocr = ["pypdfium2>=4", "winrt-runtime>=2", "winrt-Windows.Media.Ocr>=2",
 google = ["google-api-python-client>=2", "google-auth-oauthlib>=1", "google-auth>=2"]
 # Phase 5 desktop agent: reading windows (UI Automation) and screenshots.
 agent = ["comtypes>=1.2", "pillow>=10"]
+# Phase 6: the on-screen orb.
+orb = ["PySide6-Essentials>=6.8"]
 dev = ["pytest>=8", "ruff>=0.5"]
 
 [project.scripts]

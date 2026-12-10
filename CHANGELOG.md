@@ -3,6 +3,11 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Added: the orb (Phase 6)
+- A blue light in the middle of the screen with no fixed shape: layers of light that keep flowing and changing. It is hidden while Echo sleeps, breathes while it listens, swirls while it thinks and **pulses with Echo's voice** while it talks. During screen tasks it moves to a small badge in the corner.
+- The window is see-through and click-through and never takes the keyboard focus. It runs in its own process, so Echo carries on if it fails. `[orb] enabled / size`; needs the new `orb` extra (PySide6).
+- Echo now plays its own voice so the orb can follow the loudness. "Stop" and Ctrl+Alt+E still cut it off mid-sentence, and if that fails it falls back to the old way of speaking.
+- Try it without starting Echo: `python -m echo.ui.orb --demo`.
 ### Fixed
 - Finding files by spoken name: "homework 5" now finds `HW5.pdf` (also `hw_5`, `Homework 05`, but not `HW15`); likewise lecture/lec and chapter/ch. Before, single digits were ignored.
 - Vague file requests ("show my hw5") work: Echo searches every allowed folder, opens the best match straight away (documents before code or zip files) and names one or two other close matches. It never asks where a file is.

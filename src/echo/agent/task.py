@@ -15,6 +15,8 @@ from echo.agent.control import StopListener, TaskControl
 from echo.agent.loop import AgentLoop
 from echo.agent.skills import AgentSession
 from echo.skills.base import Risk, Skill, SkillRegistry
+from echo.ui.orb import OrbState
+from echo.ui.presence import presence
 
 log = logging.getLogger(__name__)
 
@@ -63,7 +65,8 @@ class ScreenTasks:
             if self.listener is not None:
                 self.listener.start()
             log.info("task started: %s", task)
-            report = self.loop.run(task)
+            with presence().busy(OrbState.WORKING):  # the orb moves to a corner
+                report = self.loop.run(task)
             log.info("task ended: %s", report)
             return report
         finally:

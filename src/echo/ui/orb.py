@@ -35,11 +35,11 @@ class OrbState(enum.Enum):
 @dataclass(frozen=True)
 class Palette:
     """A blue ombre (deep navy at the edge to pale blue in the middle) with gold light."""
-    deep: tuple[int, int, int] = (10, 22, 105)      # navy: the outer edge
-    mid: tuple[int, int, int] = (28, 72, 220)       # royal blue
-    light: tuple[int, int, int] = (105, 155, 255)   # soft blue
-    core: tuple[int, int, int] = (215, 228, 255)    # pale blue-white, never green
-    gold: tuple[int, int, int] = (255, 196, 88)     # the highlights
+    deep: tuple[int, int, int] = (5, 12, 62)        # midnight navy: the outer edge
+    mid: tuple[int, int, int] = (30, 78, 215)       # royal blue
+    light: tuple[int, int, int] = (140, 185, 255)   # light blue
+    core: tuple[int, int, int] = (232, 241, 255)    # pale blue-white, never green
+    gold: tuple[int, int, int] = (255, 190, 70)     # the highlights
     error: tuple[int, int, int] = (255, 150, 60)    # amber, for a moment
 
 
@@ -208,11 +208,11 @@ def make_orb(size: int = 260, palette: Palette = BLUE):
             # 2. the body: blue ombre from pale blue in the middle to navy at the edge
             r = min(limit, base)
             g = QRadialGradient(c, r * 1.45)
-            g.setColorAt(0.0, colour(palette.core, 0.95))
-            g.setColorAt(0.25, colour(palette.light, 0.92))
-            g.setColorAt(0.55, colour(palette.mid, 0.9))
-            g.setColorAt(0.85, colour(edge, 0.85))
-            g.setColorAt(1.0, colour(edge, 0.6))
+            g.setColorAt(0.0, colour(palette.core, 0.97))
+            g.setColorAt(0.22, colour(palette.light, 0.95))
+            g.setColorAt(0.48, colour(palette.mid, 0.93))
+            g.setColorAt(0.72, colour(edge, 0.92))   # light to dark: navy well before the edge
+            g.setColorAt(1.0, colour(edge, 0.85))
             p.setBrush(QBrush(g))
             p.drawPath(blob(c, r, body))
 
@@ -225,18 +225,23 @@ def make_orb(size: int = 260, palette: Palette = BLUE):
 
             # 4. gold highlights: light catching parts of the edge, drifting round
             shine = QConicalGradient(c, (t * 40) % 360)
-            for stop, a in ((0.0, 0.9), (0.12, 0.0), (0.4, 0.0), (0.5, 0.75), (0.62, 0.0),
-                            (0.85, 0.0), (1.0, 0.9)):
-                shine.setColorAt(stop, colour(palette.gold, a * (0.75 + 0.25 * level)))
+            for stop, a in ((0.0, 1.0), (0.14, 0.15), (0.24, 0.0), (0.33, 0.85), (0.45, 0.1),
+                            (0.58, 0.95), (0.7, 0.1), (0.8, 0.0), (0.9, 0.6), (1.0, 1.0)):
+                shine.setColorAt(stop, colour(palette.gold, a * (0.85 + 0.15 * level)))
             gold_path = blob(c, r * 1.01, body + 0.04 * (gold - 1.0))  # rides the edge
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
-            p.setPen(QPen(QBrush(shine), 7 + 6 * level))     # a soft golden glow...
-            p.setOpacity(0.25)
+            p.setPen(QPen(QBrush(shine), 12 + 8 * level))    # a soft golden glow...
+            p.setOpacity(0.35)
             p.drawPath(gold_path)
             p.setOpacity(1.0)
-            p.setPen(QPen(QBrush(shine), 1.8 + 1.5 * level))  # ...and a fine bright line
+            p.setPen(QPen(QBrush(shine), 2.6 + 1.8 * level))  # ...a bright gold line...
             p.drawPath(gold_path)
+            swirl = QConicalGradient(c, (-t * 55) % 360)     # ...and gold currents inside
+            for stop, a in ((0.0, 0.7), (0.2, 0.0), (0.5, 0.55), (0.7, 0.0), (1.0, 0.7)):
+                swirl.setColorAt(stop, colour(palette.gold, a * (0.6 + 0.4 * level)))
+            p.setPen(QPen(QBrush(swirl), 1.6 + level))
+            p.drawPath(blob(c, r * 0.72, inner))
             p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
 
             # 5. a small pale-blue heart that brightens with the voice

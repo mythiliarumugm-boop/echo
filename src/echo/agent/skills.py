@@ -9,7 +9,9 @@ echo.agent.guard, so the ToolExecutor asks, refuses or runs it, and logs it.
 from __future__ import annotations
 
 import logging
+import time
 from dataclasses import dataclass, field
+from pathlib import Path, PureWindowsPath
 from typing import Any, Protocol
 
 from echo.agent.actions import Desktop, FocusLost, Stopped, normalise_keys, parse_keys
@@ -22,6 +24,8 @@ log = logging.getLogger(__name__)
 MAX_TYPE = 5000  # characters per type_text call
 # Actions after a look that may still be followed by typing or keys (no item number).
 MAX_WITHOUT_LOOK = 2
+# Office apps open the classic Save As dialog with F12; others with Ctrl+Shift+S.
+SAVE_AS_KEYS = {"winword": "f12", "excel": "f12", "powerpnt": "f12"}
 
 
 class ScreenReader(Protocol):
@@ -61,6 +65,16 @@ class AgentSession:
         """May Echo act in this window? Yes if no task is running, the task opened it, or
         the user said yes to using it."""
         return self.existing is None or hwnd not in self.existing or hwnd in self.allowed
+
+    def find(self, name: str) -> tuple[int, str, str] | None:
+        """A window by title or app name, preferring one this task opened over one of the
+        user's (e.g. Echo's new Chrome window rather than the user's own)."""
+        many = getattr(self.desktop, "find_windows", None)
+        if many is None:
+            return self.desktop.find_window(name)
+        found = many(name)
+        ours = [w for w in found if self.owns(w[0])]
+        return (ours or found or [None])[0]
 
     def look(self) -> Screen:
         self.screen = self.reader.read()
@@ -285,7 +299,7 @@ def register_agent_skills(registry: SkillRegistry, session: AgentSession) -> Ski
 
     # -- switch window -------------------------------------------------------------------
     def focus_window(name: str) -> str:
-        found = session.desktop.find_window(str(name))
+        found = session.find(str(name))
         if found is None:
             return f"I couldn't find an open window called {name}."
         hwnd, title, _ = found
@@ -297,7 +311,7 @@ def register_agent_skills(registry: SkillRegistry, session: AgentSession) -> Ski
         return f"Switched to {title}. Look at the screen to see it."
 
     def focus_risk(args: dict) -> tuple[Risk, str]:
-        found = session.desktop.find_window(str(args.get("name", "")))
+        found = session.find(str(args.get("name", "")))
         if found is None:
             return Risk.SAFE, ""  # the skill says it couldn't find it
         risk, why = guard.focus(found[1], found[2])
@@ -306,13 +320,72 @@ def register_agent_skills(registry: SkillRegistry, session: AgentSession) -> Ski
         return risk, why
 
     def focus_question(args: dict) -> str:
-        found = session.desktop.find_window(str(args.get("name", "")))
+        found = session.find(str(args.get("name", "")))
         title = _quote(found[1], 60) if found else str(args.get("name", ""))
         if found and not session.owns(found[0]):
             return f"Should I work in your open window {title}? I may type or click in it."
         return f"Should I switch to {title}?"
 
+    # -- save as -------------------------------------------------------------------------
+    def wait_for(condition, seconds: float = 5.0) -> bool:
+        deadline = time.monotonic() + seconds
+        while not condition():
+            if time.monotonic() > deadline:
+                return False
+            time.sleep(0.1)
+        return True
+
+    def save_file_as(path: str) -> str:
+        """Save As: open the standard dialog, type the full path, press Enter. Much more
+        reliable than clicking through an app's own save screens (Word's backstage)."""
+        path = str(path).strip().strip('"')
+        if not path or not PureWindowsPath(path).is_absolute():
+            return "Give the full path, e.g. C:\\Users\\me\\Documents\\notes.txt."
+        if problem := session.problem():
+            return problem
+        hwnd = session.screen.hwnd
+        desktop = session.desktop
+        try:
+            desktop.press(hwnd, SAVE_AS_KEYS.get(session.screen.app, "ctrl+shift+s"))
+            if not wait_for(lambda: desktop.foreground() != hwnd):
+                session.done()
+                return "The Save As window didn't open. Look at the screen."
+            dialog = desktop.foreground()
+            if not session.owns(dialog):
+                session.stale()
+                return NOT_OURS
+            time.sleep(0.4)  # the dialog puts the cursor in its File name box
+            desktop.press(dialog, "ctrl+a")
+            desktop.type_text(dialog, path)
+            desktop.press(dialog, "enter")
+        except FocusLost as why:
+            return session.interrupted("while saving", why)
+        closed = wait_for(lambda: desktop.foreground() == hwnd, 12.0)  # Word can be slow
+        session.done()
+        if not closed:
+            return ("Typed the path into Save As, but the dialog is still open or asking "
+                    "something (e.g. the file already exists). Look at the screen.")
+        return f"Saved as {path}. Look at the screen to check."
+
+    def save_risk(args: dict) -> tuple[Risk, str]:
+        path = str(args.get("path", "")).strip().strip('"')
+        if path and Path(path).exists():
+            return Risk.CONFIRM, "a file with that name already exists and would be replaced"
+        return guard._base(session.screen)
+
+    def save_question(args: dict) -> str:
+        path = str(args.get("path", "")).strip().strip('"')
+        if path and Path(path).exists():
+            return f"{Path(path).name} already exists. Should I replace it?"
+        return f"Should I save this as {path}?"
+
     for skill in (
+        Skill("save_file_as",
+              "Save the document in the window in front to a full path, e.g. "
+              "C:\\Users\\me\\Documents\\list.txt (opens Save As, types the path, presses "
+              "Enter). Use this instead of clicking through an app's save screens.",
+              save_file_as, _schema({"path": {"type": "string"}}, ["path"]),
+              Risk.SAFE, save_question, risk_for=checked(save_risk)),
         Skill("look_at_screen",
               "Read the window in front: a numbered list of its buttons, fields, menus and "
               "text. Do this before clicking or typing, and again after each action.",

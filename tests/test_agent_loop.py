@@ -70,6 +70,7 @@ class World:
         self.calls: list[tuple] = []
         self.should_stop = lambda: False
         self.on_type = None
+        self.close_on_enter = False  # the Save as dialog closes on Enter
 
     def all_windows(self):
         return set(self.screens)
@@ -113,9 +114,13 @@ class World:
     def press(self, hwnd, keys):
         self._check(hwnd)
         self.calls.append(("press", hwnd, keys))
-        if keys == "ctrl+s":  # Notepad's Save as dialog: a new window
+        if keys in ("ctrl+s", "ctrl+shift+s", "f12"):  # Save as dialog: a new window
+            self.opened_from = hwnd
             self.screens[SAVE_DIALOG] = SAVE
             self.front = SAVE_DIALOG
+        elif keys == "enter" and hwnd == SAVE_DIALOG and self.close_on_enter:
+            del self.screens[SAVE_DIALOG]
+            self.front = self.opened_from
 
 
 class Reader:
@@ -343,7 +348,7 @@ def test_a_model_that_keeps_failing_ends_the_task():
     def down():
         raise ConnectionError("no network")
 
-    a = build([down] * 5, world)
+    a = build([down] * 6, world)
     assert "lost touch with my language model" in a.run("notepad")
 
 
@@ -508,3 +513,88 @@ def test_the_brain_cant_reword_a_task_that_wasnt_finished(executor=None):
     conversation = Conversation()
     conversation.add_user("move my homework")
     assert brain.respond(conversation) == "I didn't finish that. No window opened."
+
+
+def test_switching_to_an_app_prefers_the_window_this_task_opened():
+    mine = screen("New Tab - Google Chrome", "chrome", hwnd=20)   # the user's, open before
+    world = World([mine], front=20)
+    world.find_windows = lambda name: [(h, s.title, s.app) for h, s in world.screens.items()
+                                       if s.app == name.lower()]
+    a = build([], world)
+    a.session.begin_task()
+    world.screens[21] = screen("New Tab - Google Chrome", "chrome", hwnd=21)  # Echo's
+    assert a.session.find("chrome")[0] == 21
+    del world.screens[21]
+    assert a.session.find("chrome")[0] == 20  # only the user's: found, but it will ask
+
+
+def test_an_empty_model_reply_gets_one_more_try():
+    world = World([screen("main.py - VS Code", "code", hwnd=VSCODE)], front=VSCODE)
+    a = build(["", [("finish_task", {"summary": "Done.", "success": True})]], world)
+    assert a.run("x") == "Task finished (0 steps): Done."
+    b = build(["", ""], world)
+    assert b.run("x").startswith("Task not finished (0 steps): I stopped without finishing.")
+
+
+def test_save_file_as_uses_the_standard_dialog(tmp_path):
+    world = World([screen("main.py - VS Code", "code", hwnd=VSCODE)], front=VSCODE)
+    world.close_on_enter = True
+    target = str(tmp_path / "list.txt")
+    a = build([
+        [("open_app", {"app": "notepad"})],
+        [("look_at_screen", {}), ("type_text", {"text": "milk"})],
+        [("look_at_screen", {}), ("save_file_as", {"path": target})],
+        [("finish_task", {"summary": "Saved.", "success": True})],
+    ], world)
+    assert a.run("notepad").startswith("Task finished (3 steps)")
+    assert world.calls[1:] == [("press", NEW_NOTEPAD, "ctrl+shift+s"),
+                               ("press", SAVE_DIALOG, "ctrl+a"),
+                               ("type", SAVE_DIALOG, target), ("press", SAVE_DIALOG, "enter")]
+    assert a.asked == []
+
+
+def test_save_file_as_asks_before_replacing_a_file(tmp_path):
+    existing = tmp_path / "list.txt"
+    existing.write_text("old")
+    world = World([screen("main.py - VS Code", "code", hwnd=VSCODE)], front=VSCODE)
+    a = build([
+        [("open_app", {"app": "notepad"})],
+        [("look_at_screen", {}), ("save_file_as", {"path": str(existing)})],
+    ], world, answer=False)
+    a.run("notepad")
+    assert a.asked == ["list.txt already exists. Should I replace it?"]
+    assert world.calls == []
+
+
+def test_file_work_is_sent_back_to_the_file_tools():
+    world = World([screen("main.py - VS Code", "code", hwnd=VSCODE)], front=VSCODE)
+    a = build([], world)
+    reply = a.run("Find this week's homework PDFs in Downloads, make a CS240 folder and "
+                  "move them into it")
+    assert reply.startswith("Not done: that's file work.")
+    assert a.model.seen == []  # the model was never even asked
+
+
+def test_a_refusal_goes_back_to_the_model_so_it_can_use_the_right_tools():
+    from echo.brain.openai_brain import OpenAIBrain
+    from echo.core.conversation import Conversation
+
+    registry = SkillRegistry()
+    registry.register(Skill("do_task_on_screen", "screen task",
+                            lambda task: "Not done: that's file work. Use the file tools.",
+                            {"type": "object", "properties": {"task": {"type": "string"}}},
+                            Risk.SAFE, final_reply=True))
+    registry.register(Skill("create_folder", "make a folder", lambda name: "Created CS240.",
+                            {"type": "object", "properties": {"name": {"type": "string"}}}))
+    calls = [SimpleNamespace(content=None, tool_calls=[call("do_task_on_screen",
+                                                             {"task": "make a folder"})]),
+             SimpleNamespace(content=None, tool_calls=[call("create_folder",
+                                                             {"name": "CS240"})]),
+             SimpleNamespace(content="Made the CS240 folder.", tool_calls=None)]
+    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(
+        create=lambda **kw: SimpleNamespace(choices=[SimpleNamespace(message=calls.pop(0))]))))
+    brain = OpenAIBrain(ToolExecutor(registry, PermissionPolicy()), registry, "m", "s",
+                        client=client)
+    conversation = Conversation()
+    conversation.add_user("make a CS240 folder")
+    assert brain.respond(conversation) == "Made the CS240 folder."

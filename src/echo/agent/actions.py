@@ -201,9 +201,14 @@ class WindowsDesktop:
 
     def find_window(self, name: str) -> tuple[int, str, str] | None:
         """(hwnd, title, app) of a visible top-level window matching `name` by title or app."""
+        found = self.find_windows(name)
+        return found[0] if found else None
+
+    def find_windows(self, name: str) -> list[tuple[int, str, str]]:
+        """Every visible top-level window matching `name`, front-most first."""
         wanted = name.lower().strip()
         if not wanted:
-            return None
+            return []
         found: list[tuple[int, str, str]] = []
         enum_proc = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
 
@@ -213,11 +218,10 @@ class WindowsDesktop:
                 app = app_name(hwnd) if title else ""
                 if title and (wanted in title.lower() or wanted == app):
                     found.append((int(hwnd), title, app))
-                    return False
             return True
 
         self.user32.EnumWindows(enum_proc(callback), 0)
-        return found[0] if found else None
+        return found
 
     def _check(self, hwnd: int, done: int = 0) -> None:
         if self.should_stop():

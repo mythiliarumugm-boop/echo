@@ -161,8 +161,8 @@ class AgentConfig:
     trusted_apps: tuple[str, ...] = ("notepad", "explorer", "winword", "chrome")
     # When a window describes too little of itself, send a screenshot to a vision model.
     cloud_screenshots: bool = True
-    max_steps: int = 15          # actions per task
-    max_seconds: int = 180       # time per task
+    max_steps: int = 25          # actions per task
+    max_seconds: int = 240       # working time per task
     max_elements: int = 80       # screen items shown to the model per step
     screenshots_folder: str = "data/agent/screens"  # local only; git-ignored
     keep_screenshots_days: int = 7

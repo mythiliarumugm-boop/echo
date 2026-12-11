@@ -31,9 +31,11 @@ DESCRIPTION = (
 
 # Moving, copying, renaming or deleting files and making folders is done with the file
 # tools (exact names, read back, Recycle Bin), never by clicking around File Explorer.
-FILE_WORK = re.compile(r"(?i)\b(?:move|copy|rename|delete|remove|organi[sz]e|sort)\b.{0,60}"
-                       r"\b(?:files?|folders?|pdfs?|documents?|photos?|downloads)\b"
-                       r"|\b(?:create|make|new)\b.{0,20}\bfolders?\b")
+FILE_WORK = re.compile(r"(?i)\b(?:move|copy|rename|delete|remove|organi[sz]e|sort|drag|"
+                       r"transfer|put)\b.{0,80}"
+                       r"\b(?:files?|folders?|subfolders?|pdfs?|documents?|photos?|downloads)\b"
+                       r"|\b(?:create|make|new)\b.{0,20}\bfolders?\b"
+                       r"|\bfile explorer\b|\bwindows explorer\b")
 APP_WORK = re.compile(r"(?i)\b(?:notepad|word|excel|powerpoint|chrome|edge|browser|outlook|"
                       r"spotify|teams|settings|web ?page|website)\b")
 

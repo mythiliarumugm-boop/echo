@@ -264,3 +264,15 @@ def test_documents_first_and_suggestions_keep_the_number(tmp_path):
     near = [e.path.name for e in access.closest("homwork5")]
     assert near[0] == "HW5 (C).pdf" and "Zoom Workplace.lnk" not in near
     assert "HW6 Graphs.pdf" not in near
+
+
+def test_find_this_weeks_files_only(tmp_path):
+    old = time.time() - 30 * 86400
+    for name in ("HW5.pdf", "HW6.pdf", "HW1.pdf"):
+        (tmp_path / name).write_text("x", encoding="utf-8")
+    os.utime(tmp_path / "HW1.pdf", (old, old))
+    _, ex = skills(FileAccess([tmp_path]))
+    out = ex.execute("find_files", {"query": "hw", "modified_within_days": 7})
+    assert "HW5.pdf" in out and "HW6.pdf" in out and "HW1.pdf" not in out
+    only_old = ex.execute("find_files", {"query": "hw1", "modified_within_days": 7})
+    assert "1 older match" in only_old

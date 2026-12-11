@@ -241,3 +241,94 @@ def test_long_or_daily_rate_limits_are_not_waited_for(executor, registry):
         brain.sleep = lambda s: pytest.fail("should not wait")
         with pytest.raises(BrainError):
             ask(brain, "hi")
+
+
+def test_a_claimed_move_that_never_ran_is_sent_back_once(executor, registry):
+    brain, client = make_brain(executor, registry, [
+        _completion("Sure thing, I've moved the three homework PDFs into CS240."),
+        _completion("Sorry, I haven't moved them yet."),
+    ])
+    assert ask(brain, "move my homework into CS240") == "Sorry, I haven't moved them yet."
+    check = client.requests[1]["messages"][-1]["content"]
+    assert "move_files did not run" in check
+
+
+def test_a_repeated_false_claim_is_replaced_by_the_truth(executor, registry):
+    brain, _ = make_brain(executor, registry, [_completion("Done, I moved them.")] * 2)
+    assert ask(brain, "move them") == ("Sorry, I said that was done, but it isn't: "
+                                       "move files didn't run.")
+
+
+@pytest.mark.parametrize("text, tools, results, missing", [
+    ("I've moved the PDFs.", ["move_files"], ["Moved 3 files."], []),
+    ("I've moved the PDFs.", ["move_files"], ["The user did not allow move_files to run."],
+     ["move_files"]),
+    ("I couldn't move the PDFs.", [], [], []),
+    ("I created the CS240 folder and moved the PDFs.", ["create_folder"], ["Created CS240."],
+     ["move_files"]),
+    ("It's 7 pm.", [], [], []),
+])
+def test_claims_are_checked_against_what_ran(text, tools, results, missing):
+    from echo.brain.openai_brain import claimed_but_not_done
+
+    assert claimed_but_not_done(text, tools, results) == missing
+
+
+def test_quiet_after_a_refusal_asks_again_instead_of_reading_the_refusal(executor, registry):
+    from echo.skills.base import Risk, Skill
+
+    registry.register(Skill("screen_job", "x", lambda: "Not done: that's file work. Use the "
+                            "file tools.", {"type": "object", "properties": {}}, Risk.SAFE))
+    brain, client = make_brain(executor, registry, [
+        _completion(tool_calls=[_tool_call("c1", "screen_job", {})]),
+        _completion(""),                                   # quiet after the refusal
+        _completion("Okay, I used the file tools."),
+    ])
+    assert ask(brain, "move my pdfs") == "Okay, I used the file tools."
+    assert "the last tool said it was not done" in client.requests[2]["messages"][-1]["content"]
+
+
+def test_a_tool_that_refused_is_not_offered_again_this_turn(executor, registry):
+    from echo.skills.base import Risk, Skill
+
+    registry.register(Skill("screen_job", "x", lambda: "Not done: that's file work.",
+                            {"type": "object", "properties": {}}, Risk.SAFE))
+    registry.register(Skill("other_job", "x", lambda: "Not done: wrong folder.",
+                            {"type": "object", "properties": {}}, Risk.SAFE))
+    brain, client = make_brain(executor, registry, [
+        _completion(tool_calls=[_tool_call("c0", "other_job", {})]),   # an ordinary failure
+        _completion(tool_calls=[_tool_call("c1", "screen_job", {})]),
+        _completion("Okay."),
+    ])
+    ask(brain, "move my pdfs")
+    offered = [[t["function"]["name"] for t in r.get("tools", [])] for r in client.requests]
+    assert "screen_job" in offered[1] and "other_job" in offered[2]   # still offered
+    assert "screen_job" not in offered[2]
+
+
+def test_an_invalid_tool_call_gets_a_second_chance(executor, registry):
+    error = RuntimeError("Error code: 400 - Tool call validation failed: attempted to call "
+                         "tool 'do_task_on_screen' which was not in request.tools")
+    brain, client = make_brain(executor, registry, [error, _completion("Here you go.")])
+    assert ask(brain, "hi") == "Here you go."
+    assert "that tool call was invalid" in client.requests[1]["messages"][-1]["content"]
+
+
+def test_file_requests_always_offer_the_file_tools(executor, registry):
+    from echo.brain.openai_brain import FILE_TOOLS
+    from echo.skills.base import Risk, Skill
+
+    for name in FILE_TOOLS:
+        registry.register(Skill(name, "x", lambda: "ok", {"type": "object", "properties": {}},
+                                Risk.SAFE))
+
+    class PicksNothing:
+        def select(self, query, skills, recent):
+            return [s for s in skills if s.name in recent]
+
+    brain, _ = make_brain(executor, registry, [])
+    brain.tool_selector = PicksNothing()
+    names = {t["function"]["name"] for t in brain.tool_definitions(
+        "create a CS240 folder and move the homework PDFs into it")}
+    assert set(FILE_TOOLS) <= names
+    assert brain.tool_definitions("what time is it") == []   # other requests: unchanged

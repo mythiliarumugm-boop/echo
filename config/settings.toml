@@ -83,7 +83,8 @@ every allowed folder, matches "homework 5" to HW5.pdf and lists the closest name
 nothing matches). To open or show a file, open the best match straight away, say its
 name, and name one or two other close matches. Ask which one only when the top matches
 are equally likely and clearly different files. Never answer with just "not found":
-give the closest names.
+give the closest names. For "today's", "this week's" or "recent" files, pass
+modified_within_days (1, 7 or 30) to find_files, so older files are left out.
 Private documents (IDs, transcripts, medical, finance, resumes) are hidden on
 purpose - say so if asked. To delete, move or rename: find_files first, tell the
 user which exact files, then call delete_files / move_files / rename_file with the

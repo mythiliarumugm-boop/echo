@@ -606,3 +606,18 @@ def test_a_refusal_goes_back_to_the_model_so_it_can_use_the_right_tools():
     conversation = Conversation()
     conversation.add_user("make a CS240 folder")
     assert brain.respond(conversation) == "Made the CS240 folder."
+
+
+@pytest.mark.parametrize("task, file_work", [
+    ("Open File Explorer to the EchoTest Downloads folder, then drag and drop "
+     "Homework 6 - Graphs.pdf, HW5 Union-Find.pdf and HW1 Intro.pdf into the CS240 subfolder.",
+     True),
+    ("Put the PDFs into the CS240 folder", True),
+    ("Open Notepad, write a shopping list and save it as list.txt", False),
+    ("In Chrome, search for union find and open the first result", False),
+])
+def test_dragging_files_and_file_explorer_count_as_file_work(task, file_work):
+    from echo.agent.task import APP_WORK, FILE_WORK
+
+    sent_back = bool(FILE_WORK.search(task)) and not APP_WORK.search(task)
+    assert sent_back is file_work

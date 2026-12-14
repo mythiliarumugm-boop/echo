@@ -5,6 +5,11 @@
   <br><em>Echo's orb: it listens, thinks, then pulses with Echo's real voice.</em>
 </p>
 
+<p align="center">
+  <img src="docs/media/echo_demo.gif" alt="Demo: Echo wakes on 'Hey Echo, come online', the orb appears, Echo finds and opens the requested homework PDF, then goes to sleep on 'goodbye'" width="640">
+  <br><em>Live demo (2× speed): "Hey Echo, come online" → "show my hw5" → Echo finds and opens the PDF → "goodbye". Private details are blurred.</em>
+</p>
+
 A voice-first AI assistant for Windows. You talk, Echo listens, thinks with a cloud LLM (with offline fallbacks), acts through skills, remembers what matters to you, and answers out loud. The long-term goal is an assistant that can safely operate your desktop on its own.
 
 > **Status: v1.0 is out** (the desktop agent), and **Phase 6 has started**: Echo now has an on-screen orb. Echo sleeps until "Hey Echo, come online", answers by voice, finds and opens your files, and can carry out whole tasks in your apps by looking at the screen, typing and clicking. It asks first before anything risky. See the [roadmap](docs/PRODUCT_PLAN.md#8-roadmap).

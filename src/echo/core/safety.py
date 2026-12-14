@@ -36,8 +36,9 @@ class PermissionPolicy:
         if skill.confirm_question is not None:
             try:
                 return skill.confirm_question(args)
-            except Exception:  # fall back to the generic wording rather than skip the check
-                pass
+            except Exception:  # still ask, briefly, rather than skip the check
+                detail = "; ".join(f"{k.replace('_', ' ')}: {v}" for k, v in args.items())
+                return f"Should I {skill.name.replace('_', ' ')} ({detail})?"
         detail = ", ".join(f"{k} {v}" for k, v in args.items())
         action = skill.description.rstrip(".")
         return f"Should I {action[0].lower()}{action[1:]}{f' ({detail})' if detail else ''}?"

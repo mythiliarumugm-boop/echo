@@ -3,6 +3,12 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Fixed: the last evaluation task (5/5)
+- Moving files is always done with the file tools: dragging files or using File Explorer on screen is sent back, and requests about files always offer every file tool.
+- Echo can't claim it moved, deleted, renamed, created, saved, sent or added something that didn't happen: such a reply is sent back once, then corrected.
+- "This week's" / "today's" / "recent" files: `find_files` can filter by date.
+- An invalid tool call from the model gets a second chance instead of ending the request.
+- If a yes/no read-back can't be built, Echo asks in plain words instead of reading out the tool's description.
 ### Added: the orb (Phase 6)
 - A light in the middle of the screen with no fixed shape: a blue ombre (light blue middle to midnight navy edge) with a glowing gold rim and gold currents inside. It is hidden while Echo sleeps, breathes while it listens, swirls while it thinks and **pulses with Echo's voice** while it talks. During screen tasks it moves to a small badge in the corner.
 - The window is see-through and click-through and never takes the keyboard focus. It runs in its own process, so Echo carries on if it fails. `[orb] enabled / size`; needs the new `orb` extra (PySide6).
@@ -15,7 +21,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - Daily-limit notices no longer promise a reset "in about 2 minutes" when only a little of a rolling limit frees up. OpenRouter's free daily limit now says when it resets (midnight UTC).
 
 ## [1.0.0] - 2026-12-09
-The desktop agent. Evaluation: 4 of 5 tasks passed with 0 unconfirmed risky actions; task 1 (moving homework PDFs into a new folder) is still to be retested, because the free daily quota ran out. See the [results](docs/phases/PHASE_5_PLAN.md).
+The desktop agent. Evaluation: 4 of 5 tasks passed at release with 0 unconfirmed risky actions; task 1 (moving homework PDFs into a new folder) passed on retest on 2026-12-13, so **5 of 5**. See the [results](docs/phases/PHASE_5_PLAN.md).
 ### Added: the desktop agent (Phase 5, [plan and results](docs/phases/PHASE_5_PLAN.md))
 - **Screen tasks:** "Echo, open Notepad, write a shopping list and save it as list.txt". The new `do_task_on_screen` tool runs a step-by-step loop: the model looks at the window, acts, then looks again to check, until the task is done. Each task has at most 25 actions and 240 s of working time (`[agent]`).
 - **Seeing the screen** (5.1): the window in front is read with Windows UI Automation into a short numbered list ("[7] button 'Save'"), so no screenshots are needed. Secrets are hidden, private windows are never captured, and line breaks show as ⏎.

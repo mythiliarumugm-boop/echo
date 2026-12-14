@@ -244,3 +244,6 @@ answer_seconds = 30   # how long Echo waits for each spoken answer
 # class never leaves it; "cloud" uses the [stt] providers (more accurate, sends the audio).
 lecture_speech = "local"
 lecture_max_minutes = 180
+# "Plan 3 study sessions before Friday's exam": free times from your calendar, inside these
+# hours, read back before anything is added.
+study_hours = "09:00-21:00"

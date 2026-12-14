@@ -3,6 +3,9 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Added: study plans (Phase 7)
+- "Plan 3 study sessions before Friday's exam" finds free times in your calendar, spread over the days before (the last one the day before), with 15 minutes around your events and inside `[study] study_hours` (9 AM to 9 PM). Echo reads the exact times back and adds them only after a yes. The times are worked out in code, not guessed by the language model, and a plan that can't work (a past date, a full calendar) is explained without asking.
+
 ### Added: explain from your slides (Phase 7)
 - "Explain weighted quick union like I'm new to it" (or "...for my exam") explains out loud from your own slides and notes, then names the pages it used. If your files don't cover the topic, Echo says so and gives a general explanation.
 

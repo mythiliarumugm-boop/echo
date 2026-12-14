@@ -49,10 +49,10 @@ An original, **shapeless** blue light (layers of light whose edges keep flowing,
 ---
 
 ## Phase 7 — Study helper (v1.2)
-- **Lecture notes** ✅ (built; real-class check pending): "Echo, take notes for this class" records and transcribes, then saves a summary (key points, definitions, to-dos) to Echo Notes. **Record only where the instructor allows it.** Audio stays on the PC and is deleted after the notes are made.
+- **Lecture notes** ✅ (built; real-class check pending): "Echo, take notes for this class" records and transcribes, then saves a summary (key points, definitions, to-dos) to Echo Notes. **Record only where the instructor allows it.** No audio is ever saved: it is transcribed in memory, on this PC by default.
 - **Quiz me** ✅ (built; voice check pending): "Quiz me on the Union-Find slides" asks 5 questions from your own files (the knowledge index), hears your answer, says if it's right and points to the page.
 - **Explain** ✅ (built): "Explain path compression like I'm new to it", using your slides as the source and naming the page.
-- **Study plan:** with the calendar tools (asking first), "plan 3 study sessions before Friday's exam".
+- **Study plan** ✅ (built): with the calendar tools (asking first), "plan 3 study sessions before Friday's exam".
 
 Done when: notes from one real lecture recording, and a quiz from one slide deck, graded by voice.
 

@@ -483,13 +483,14 @@ def connect_accounts(settings: Settings) -> dict:
     return accounts
 
 
-def register_accounts(settings: Settings, registry: SkillRegistry) -> None:
+def register_accounts(settings: Settings, registry: SkillRegistry) -> dict:
     from echo.skills.account_skills import register_account_skills
 
     accounts = connect_accounts(settings)
     if accounts:
         log.info("calendar/email accounts: %s", ", ".join(accounts))
     register_account_skills(registry, accounts)
+    return accounts
 
 
 def register_media_notes(settings: Settings, registry: SkillRegistry) -> None:
@@ -615,15 +616,22 @@ def make_ask_llm(brain: Brain):
 
 
 def build_study(settings: Settings, registry: SkillRegistry, brain: Brain, ears, mouth,
-                context_provider, control=None) -> None:
+                context_provider, control=None, accounts: dict | None = None) -> None:
     """Phase 7: "quiz me on the Union-Find slides" and "explain path compression" (need the
     knowledge index) and "take notes for this class" (needs the microphone). All need a
     cloud language model."""
     cfg = settings.study
-    ask = make_ask_llm(brain)
-    if not cfg.enabled or ask is None:
+    if not cfg.enabled:
         return
     from echo.study import register_study_skills
+    from echo.study.plan import StudyPlanner, parse_hours
+
+    calendars = [a for a in (accounts or {}).values() if hasattr(a, "events")]
+    planner = StudyPlanner(calendars, parse_hours(cfg.study_hours)) if calendars else None
+    ask = make_ask_llm(brain)
+    if ask is None:   # the planner needs no language model
+        register_study_skills(registry, planner=planner)
+        return
 
     quiz = build_quiz(settings, ask, ears, mouth, context_provider)
     explainer = None
@@ -632,9 +640,9 @@ def build_study(settings: Settings, registry: SkillRegistry, brain: Brain, ears,
 
         explainer = Explainer(quiz.search, ask, quiz.source_label)
     lecture = build_lecture_notes(settings, ask, ears, mouth, control)
-    register_study_skills(registry, quiz, cfg.quiz_questions, lecture, explainer)
-    log.info("study helper: quiz and explain %s, lecture notes %s",
-             "on" if quiz else "off", "on" if lecture else "off")
+    register_study_skills(registry, quiz, cfg.quiz_questions, lecture, explainer, planner)
+    log.info("study helper: quiz and explain %s, lecture notes %s, study plans %s",
+             "on" if quiz else "off", "on" if lecture else "off", "on" if planner else "off")
 
 
 def build_quiz(settings: Settings, ask, ears, mouth, context_provider):
@@ -804,7 +812,7 @@ def build_assistant(settings: Settings, text_mode: bool = False) -> Assistant:
 
         register_system_skills(registry, WindowsSystem())
     register_media_notes(settings, registry)
-    register_accounts(settings, registry)
+    accounts = register_accounts(settings, registry)
     context_provider = build_knowledge(settings, registry, access)
     from echo.agent.control import TaskControl
 
@@ -824,7 +832,8 @@ def build_assistant(settings: Settings, text_mode: bool = False) -> Assistant:
     executor = ToolExecutor(registry, policy)
     brain = build_brain(settings, executor, registry, notices, context_provider)
     build_agent(settings, registry, policy, brain, ears, mouth, control)
-    build_study(settings, registry, brain, ears, mouth, context_provider, control)
+    build_study(settings, registry, brain, ears, mouth, context_provider, control,
+                accounts)
 
     if not text_mode:
         build_orb(settings, ears, mouth, brain)

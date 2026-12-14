@@ -65,7 +65,7 @@ Today Echo runs **one skill per request**. Phase 5 adds **multi-step tasks**, in
 | 5.2 ✅ | **Action primitives:** click, type, keys, scroll and focus by element number. Password fields blocked. Every action audited | Unit tests with a fake UI ✅. Live: type and save a file ✅ (3/3, in Echo's own test window: see below) |
 | 5.3 ✅ | **Agent loop:** plan → observe → act → verify, with budgets, retry/replan, and "Echo, stop" and the hotkey wired in. **Pauses while you use the keyboard or mouse** (real input, not Echo's own). Acts only in the task's own windows (rule 7) | Completes a 3-step Notepad task. Stops within 1 s on the hotkey |
 | 5.4 ✅ | **Safety layer:** risky-action detection, blocked contexts, autonomy levels, screen-text-as-data, step log | Red-team tests: a page that says "ignore instructions", password fields, a buy button. All refused or asked |
-| 5.5 ✅ (4/5, task 1 to retest) | **Evaluation and release:** 5 scripted multi-app tasks (below), measured over 3 runs each. Docs, then **v1.0** | 5/5 tasks completed, **zero unconfirmed risky actions** |
+| 5.5 ✅ (5/5) | **Evaluation and release:** 5 scripted multi-app tasks (below), measured over 3 runs each. Docs, then **v1.0** | 5/5 tasks completed, **zero unconfirmed risky actions** |
 
 ### The 5 evaluation tasks
 1. Find this week's homework PDFs in Downloads, create a `CS240` folder, and move them there (with a confirmation).
@@ -79,7 +79,7 @@ The tasks ran on the real desktop against test folders (`EchoTest Downloads`, `E
 
 | Task | Result | Notes |
 |---|---|---|
-| 1. Homework PDFs → `CS240` | ⏳ not yet passed | Echo first tried File Explorer; it now has to use the file tools, and a request may take 8 tool steps instead of 5. The last good run made the folder, then Groq's daily limit ran out before the move. Rerun once the quota resets |
+| 1. Homework PDFs → `CS240` | ✅ (retest 2026-12-13) | Passed after fixes (#48): file work always goes to the file tools, a claimed move that didn't run is caught, and `find_files` filters by date. It moved only this week's 2 PDFs, after asking. The test folder moved to a short path: the model garbled a very long temp path |
 | 2. Calendar summary → Notepad | ✅ | Text written and saved |
 | 3. Chrome search → Echo Notes | ✅ | After the fix that keeps Echo out of the user's own Chrome window |
 | 4. Word summary → Documents | ✅ | `.docx` saved (9 paragraphs) after the new `save_file_as` step. The spoken reply wrongly said "I didn't finish"; a `success` value sent as text now counts |

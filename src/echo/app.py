@@ -590,6 +590,61 @@ def start_background_indexing(settings: Settings, embedder, access,
     threading.Thread(target=run, name="echo-indexer", daemon=True).start()
 
 
+def make_ask_llm(brain: Brain):
+    """prompt -> text with the brain's LLMs (primary first, then the backups)."""
+    llms = language_models(brain)
+    if not llms:
+        return None
+
+    def ask(prompt: str) -> str:
+        last_error: Exception | None = None
+        for llm in llms:
+            try:
+                completion = llm.client.chat.completions.create(
+                    model=llm.model, messages=[{"role": "user", "content": prompt}],
+                    **({"extra_body": llm.extra_body} if llm.extra_body else {}),
+                )
+                text = (completion.choices[0].message.content or "").strip()
+                if text:
+                    return text
+            except Exception as exc:
+                last_error = exc
+        raise RuntimeError(f"no LLM answered: {last_error}")
+
+    return ask
+
+
+def build_study(settings: Settings, registry: SkillRegistry, brain: Brain, ears, mouth,
+                context_provider) -> None:
+    """Phase 7: "quiz me on the Union-Find slides" (needs the knowledge index and an LLM)."""
+    cfg = settings.study
+    retriever = getattr(context_provider, "retriever", None)
+    ask = make_ask_llm(brain)
+    if not cfg.enabled or retriever is None or ask is None:
+        return
+    from echo.knowledge.retriever import source_label
+    from echo.study import register_study_skills
+    from echo.study.quiz import Quiz
+    from echo.ui.orb import OrbState
+    from echo.ui.presence import presence
+
+    def search(topic: str) -> list:
+        # A little below the usual bar: "union find" should still find the slides.
+        return retriever.search(topic, k=6, min_score=retriever.min_score - 0.04)
+
+    def hear() -> str | None:
+        replied = getattr(ears, "replied", None)
+        if replied is not None:
+            replied()  # answers don't need "Echo" first
+        with presence().busy(OrbState.LISTENING):
+            return ears.hear()
+
+    quiz = Quiz(search, ask, lambda text: mouth.say(text), hear, source_label,
+                answer_seconds=float(cfg.answer_seconds))
+    register_study_skills(registry, quiz, cfg.quiz_questions)
+    log.info("study helper: on")
+
+
 def build_knowledge(settings: Settings, registry: SkillRegistry, access=None):
     """Open the local knowledge index; register its skills; return the context provider.
 
@@ -718,6 +773,7 @@ def build_assistant(settings: Settings, text_mode: bool = False) -> Assistant:
     executor = ToolExecutor(registry, policy)
     brain = build_brain(settings, executor, registry, notices, context_provider)
     build_agent(settings, registry, policy, brain, ears, mouth, control)
+    build_study(settings, registry, brain, ears, mouth, context_provider)
 
     if not text_mode:
         build_orb(settings, ears, mouth, brain)

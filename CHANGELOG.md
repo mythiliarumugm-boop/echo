@@ -3,6 +3,10 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Added: quiz me (Phase 7)
+- "Quiz me on the Union-Find slides" asks 5 questions made only from your own indexed files, listens to each spoken answer, marks it (right / partly / wrong, ignoring speech-to-text slips) and names the slide or page to review. Say "skip" to hear the answer, "stop the quiz" to end; the score comes at the end.
+- Passages are gathered from several angles (how it works, running time, examples), so scanned slide decks give content pages, not just title and outline slides. `[study] enabled / quiz_questions / answer_seconds`.
+
 ### Fixed: going to sleep
 - "Goodbye", "go offline" or "go to sleep" now always works while Echo is awake, with no "Echo" first. Before, it was ignored more than 8 s after Echo's last answer. Going to sleep is harmless, even if someone nearby says it.
 

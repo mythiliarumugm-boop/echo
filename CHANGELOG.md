@@ -3,6 +3,11 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Added: lecture notes (Phase 7)
+- "Echo, take notes for this class" listens until "Echo, stop taking notes" (or the hotkey, or 3 hours), then saves study notes (key points, definitions, examples, to-dos such as homework and exam dates) with a timestamped transcript to Echo Notes/Lectures. The notes are indexed, so Echo can quiz you on them later.
+- Echo first asks whether the instructor allows recording. **No audio is ever saved**: each piece is transcribed in memory, by default on this PC with the offline Whisper model, so the class never leaves it (`[study] lecture_speech = "cloud"` for the online speech services instead).
+- Long classes are summarised in parts, then merged; if the language model can't be reached, the transcript is still saved.
+
 ### Added: quiz me (Phase 7)
 - "Quiz me on the Union-Find slides" asks 5 questions made only from your own indexed files, listens to each spoken answer, marks it (right / partly / wrong, ignoring speech-to-text slips) and names the slide or page to review. Say "skip" to hear the answer, "stop the quiz" to end; the score comes at the end.
 - Passages are gathered from several angles (how it works, running time, examples), so scanned slide decks give content pages, not just title and outline slides. `[study] enabled / quiz_questions / answer_seconds`.

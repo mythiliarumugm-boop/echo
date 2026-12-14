@@ -615,15 +615,27 @@ def make_ask_llm(brain: Brain):
 
 
 def build_study(settings: Settings, registry: SkillRegistry, brain: Brain, ears, mouth,
-                context_provider) -> None:
-    """Phase 7: "quiz me on the Union-Find slides" (needs the knowledge index and an LLM)."""
+                context_provider, control=None) -> None:
+    """Phase 7: "quiz me on the Union-Find slides" (needs the knowledge index) and "take
+    notes for this class" (needs the microphone). Both need a cloud language model."""
     cfg = settings.study
-    retriever = getattr(context_provider, "retriever", None)
     ask = make_ask_llm(brain)
-    if not cfg.enabled or retriever is None or ask is None:
+    if not cfg.enabled or ask is None:
         return
-    from echo.knowledge.retriever import source_label
     from echo.study import register_study_skills
+
+    quiz = build_quiz(settings, ask, ears, mouth, context_provider)
+    lecture = build_lecture_notes(settings, ask, ears, mouth, control)
+    register_study_skills(registry, quiz, cfg.quiz_questions, lecture)
+    log.info("study helper: quiz %s, lecture notes %s", "on" if quiz else "off",
+             "on" if lecture else "off")
+
+
+def build_quiz(settings: Settings, ask, ears, mouth, context_provider):
+    retriever = getattr(context_provider, "retriever", None)
+    if retriever is None:
+        return None
+    from echo.knowledge.retriever import source_label
     from echo.study.quiz import Quiz
     from echo.ui.orb import OrbState
     from echo.ui.presence import presence
@@ -639,10 +651,43 @@ def build_study(settings: Settings, registry: SkillRegistry, brain: Brain, ears,
         with presence().busy(OrbState.LISTENING):
             return ears.hear()
 
-    quiz = Quiz(search, ask, lambda text: mouth.say(text), hear, source_label,
-                answer_seconds=float(cfg.answer_seconds))
-    register_study_skills(registry, quiz, cfg.quiz_questions)
-    log.info("study helper: on")
+    return Quiz(search, ask, lambda text: mouth.say(text), hear, source_label,
+                answer_seconds=float(settings.study.answer_seconds))
+
+
+def build_lecture_notes(settings: Settings, ask, ears, mouth, control):
+    """Needs the microphone and somewhere to save notes. Speech is transcribed on this PC
+    (the wake word's offline Whisper) unless [study].lecture_speech = "cloud"."""
+    recorder = getattr(ears, "recorder", None)
+    if recorder is None or not settings.files.enabled:
+        return None
+    if settings.study.lecture_speech == "cloud":
+        stt = ears.stt
+    else:
+        wake = getattr(ears, "wake_listener", None)
+        stt = getattr(wake, "stt", None)
+        if stt is None:
+            log.info("lecture notes: off (they need the offline Whisper model; or set "
+                     '[study] lecture_speech = "cloud")')
+            return None
+    from echo.study.lecture import LectureNotes
+    from echo.ui.orb import OrbState
+    from echo.ui.presence import presence
+
+    def record(first: bool):
+        # Keep every frame between pieces (flush only once, to drop Echo's own voice).
+        return recorder.record(max_wait=30, flush=first, announce=False)
+
+    notes = LectureNotes(record, stt.transcribe, ask, lambda text: mouth.say(text),
+                         notes_folder(settings), control,
+                         max_minutes=settings.study.lecture_max_minutes)
+
+    def run(course=None) -> str:
+        with presence().busy(OrbState.WORKING):   # a small badge in the corner, not a light
+            return LectureNotes.run(notes, course)  # in the middle of class
+
+    notes.run = run
+    return notes
 
 
 def build_knowledge(settings: Settings, registry: SkillRegistry, access=None):
@@ -773,7 +818,7 @@ def build_assistant(settings: Settings, text_mode: bool = False) -> Assistant:
     executor = ToolExecutor(registry, policy)
     brain = build_brain(settings, executor, registry, notices, context_provider)
     build_agent(settings, registry, policy, brain, ears, mouth, control)
-    build_study(settings, registry, brain, ears, mouth, context_provider)
+    build_study(settings, registry, brain, ears, mouth, context_provider, control)
 
     if not text_mode:
         build_orb(settings, ears, mouth, brain)

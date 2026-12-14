@@ -3,6 +3,9 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Fixed: going to sleep
+- "Goodbye", "go offline" or "go to sleep" now always works while Echo is awake, with no "Echo" first. Before, it was ignored more than 8 s after Echo's last answer. Going to sleep is harmless, even if someone nearby says it.
+
 ### Fixed: the last evaluation task (5/5)
 - Moving files is always done with the file tools: dragging files or using File Explorer on screen is sent back, and requests about files always offer every file tool.
 - Echo can't claim it moved, deleted, renamed, created, saved, sent or added something that didn't happen: such a reply is sent back once, then corrected.

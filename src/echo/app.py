@@ -616,8 +616,9 @@ def make_ask_llm(brain: Brain):
 
 def build_study(settings: Settings, registry: SkillRegistry, brain: Brain, ears, mouth,
                 context_provider, control=None) -> None:
-    """Phase 7: "quiz me on the Union-Find slides" (needs the knowledge index) and "take
-    notes for this class" (needs the microphone). Both need a cloud language model."""
+    """Phase 7: "quiz me on the Union-Find slides" and "explain path compression" (need the
+    knowledge index) and "take notes for this class" (needs the microphone). All need a
+    cloud language model."""
     cfg = settings.study
     ask = make_ask_llm(brain)
     if not cfg.enabled or ask is None:
@@ -625,10 +626,15 @@ def build_study(settings: Settings, registry: SkillRegistry, brain: Brain, ears,
     from echo.study import register_study_skills
 
     quiz = build_quiz(settings, ask, ears, mouth, context_provider)
+    explainer = None
+    if quiz is not None:
+        from echo.study.explain import Explainer
+
+        explainer = Explainer(quiz.search, ask, quiz.source_label)
     lecture = build_lecture_notes(settings, ask, ears, mouth, control)
-    register_study_skills(registry, quiz, cfg.quiz_questions, lecture)
-    log.info("study helper: quiz %s, lecture notes %s", "on" if quiz else "off",
-             "on" if lecture else "off")
+    register_study_skills(registry, quiz, cfg.quiz_questions, lecture, explainer)
+    log.info("study helper: quiz and explain %s, lecture notes %s",
+             "on" if quiz else "off", "on" if lecture else "off")
 
 
 def build_quiz(settings: Settings, ask, ears, mouth, context_provider):

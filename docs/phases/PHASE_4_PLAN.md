@@ -1,6 +1,6 @@
 # Phase 4 — Natural conversation and integrations (v0.5.0)
 
-Status: **Built; release waiting for the user's voice check** · Started: 2026-12-06 · Previous: [Phase 3](PHASE_3_PLAN.md) (v0.4.0)
+Status: **Done** (shipped in v1.0; the voice check passed on 2026-12-14: wake phrase, "show my hw5", Ctrl+Alt+E, goodbye) · Started: 2026-12-06 · Previous: [Phase 3](PHASE_3_PLAN.md) (v0.4.0)
 
 ## Decisions (2026-12-06)
 | Topic | Decision |

@@ -12,6 +12,7 @@ from echo.speech.stt.base import SpeechToText
 from echo.speech.tts.base import TextToSpeech
 from echo.speech.turn import looks_unfinished
 from echo.speech.wake import DEFAULT_WAKE_WORDS, strip_wake_word
+from echo.speech.wake_phrase import is_sleep_command
 
 log = logging.getLogger(__name__)
 
@@ -168,6 +169,10 @@ class VoiceInput:
             request = rest if addressed else text
         elif uses_wake and addressed:
             request = rest
+        elif self.can_sleep and is_sleep_command(text):
+            # "Goodbye" / "go offline" works without "Echo" first: going to sleep is
+            # harmless, even if someone nearby said it.
+            request = text
         else:
             log.debug("not addressed to Echo, ignored: %r", text)
             return None  # someone talking nearby: stay quiet

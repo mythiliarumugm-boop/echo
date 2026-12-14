@@ -239,3 +239,8 @@ size = 260   # pixels; it moves to a small corner badge during screen tasks
 enabled = true
 quiz_questions = 5
 answer_seconds = 30   # how long Echo waits for each spoken answer
+# "Echo, take notes for this class": only where the instructor allows recording (Echo asks).
+# No audio is saved. "local" transcribes on this PC with the offline Whisper model, so the
+# class never leaves it; "cloud" uses the [stt] providers (more accurate, sends the audio).
+lecture_speech = "local"
+lecture_max_minutes = 180

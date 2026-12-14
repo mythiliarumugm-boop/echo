@@ -188,6 +188,12 @@ class StudyConfig:
     enabled: bool = True
     quiz_questions: int = 5
     answer_seconds: int = 30   # how long Echo waits for each spoken answer
+    lecture_speech: str = "local"   # "local" = offline Whisper (audio never leaves the PC)
+    lecture_max_minutes: int = 180  # notes stop by themselves after this
+
+    def __post_init__(self) -> None:
+        if self.lecture_speech not in ("local", "cloud"):
+            raise ConfigError('[study].lecture_speech must be "local" or "cloud"')
 
 
 @dataclass(frozen=True)

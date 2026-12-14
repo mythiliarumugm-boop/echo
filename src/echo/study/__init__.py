@@ -1,24 +1,50 @@
-"""Phase 7: the study helper (quizzes from your own files; lecture notes next)."""
+"""Phase 7: the study helper (quizzes from your own files, notes from a lecture)."""
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from echo.skills.base import Risk, Skill, SkillRegistry
-from echo.study.quiz import Quiz
+
+if TYPE_CHECKING:
+    from echo.study.lecture import LectureNotes
+    from echo.study.quiz import Quiz
+
+LECTURE_QUESTION = ("I'll listen to this class and keep only the notes, no audio. Does your "
+                    "instructor allow recording?")
 
 
-def register_study_skills(registry: SkillRegistry, quiz: Quiz,
-                          default_questions: int = 5) -> SkillRegistry:
-    registry.register(Skill(
-        "quiz_me",
-        "Quiz the user out loud on a topic from their OWN files (slides, notes, PDFs): asks "
-        "questions one by one, listens, marks each answer and names the page to review. "
-        "Use for 'quiz me on...', 'test me on...', 'ask me questions about...'.",
-        lambda topic, questions=None: quiz.run(topic, questions or default_questions),
-        {"type": "object",
-         "properties": {"topic": {"type": "string",
-                                  "description": "the topic or slide deck, e.g. Union-Find"},
-                        "questions": {"type": ["integer", "null"],
-                                      "description": "how many (only if the user says; max 10)"}},
-         "required": ["topic"]},
-        Risk.SAFE, final_reply=True))   # its own summary is the reply: nothing to reword
+def register_study_skills(registry: SkillRegistry, quiz: Quiz | None = None,
+                          default_questions: int = 5,
+                          lecture: LectureNotes | None = None) -> SkillRegistry:
+    if quiz is not None:
+        registry.register(Skill(
+            "quiz_me",
+            "Quiz the user out loud on a topic from their OWN files (slides, notes, PDFs): "
+            "asks questions one by one, listens, marks each answer and names the page to "
+            "review. Use for 'quiz me on...', 'test me on...', 'ask me questions about...'.",
+            lambda topic, questions=None: quiz.run(topic, questions or default_questions),
+            {"type": "object",
+             "properties": {"topic": {"type": "string",
+                                      "description": "the topic or slide deck, e.g. Union-Find"},
+                            "questions": {"type": ["integer", "null"],
+                                          "description": "how many (only if the user says; "
+                                                         "max 10)"}},
+             "required": ["topic"]},
+            Risk.SAFE, final_reply=True))   # its own summary is the reply: nothing to reword
+    if lecture is not None:
+        registry.register(Skill(
+            "take_lecture_notes",
+            "Listen to a whole class, lecture or talk and write study notes from it (key "
+            "points, definitions, to-dos) until the user says 'Echo, stop taking notes'. Use "
+            "for 'take notes for this class', 'record this lecture'. NOT for a quick one-line "
+            "note: that is take_note.",
+            lambda course=None: lecture.run(course),
+            {"type": "object",
+             "properties": {"course": {"type": ["string", "null"],
+                                       "description": "the class name if the user said it, "
+                                                      "e.g. CS240"}}},
+            Risk.CONFIRM,
+            confirm_question=lambda args: LECTURE_QUESTION,  # record only where allowed
+            final_reply=True))
     return registry

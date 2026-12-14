@@ -232,3 +232,10 @@ keep_screenshots_days = 7      # agent screenshots stay on this PC (data/agent/s
 # listens, swirling while it thinks, pulsing with its voice. Needs the `orb` extra (PySide6).
 enabled = true
 size = 260   # pixels; it moves to a small corner badge during screen tasks
+
+[study]
+# Phase 7: "quiz me on the Union-Find slides". Questions come only from your indexed files,
+# and every answer names the slide or page to review. Say "skip" to pass, "stop the quiz" to end.
+enabled = true
+quiz_questions = 5
+answer_seconds = 30   # how long Echo waits for each spoken answer

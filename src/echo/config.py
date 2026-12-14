@@ -183,6 +183,14 @@ class OrbConfig:
 
 
 @dataclass(frozen=True)
+class StudyConfig:
+    """Phase 7: quizzes from your own slides and notes."""
+    enabled: bool = True
+    quiz_questions: int = 5
+    answer_seconds: int = 30   # how long Echo waits for each spoken answer
+
+
+@dataclass(frozen=True)
 class Settings:
     assistant: AssistantConfig = field(default_factory=AssistantConfig)
     audio: AudioConfig = field(default_factory=AudioConfig)
@@ -199,6 +207,7 @@ class Settings:
     accounts: AccountsConfig = field(default_factory=AccountsConfig)
     agent: AgentConfig = field(default_factory=AgentConfig)
     orb: OrbConfig = field(default_factory=OrbConfig)
+    study: StudyConfig = field(default_factory=StudyConfig)
 
 
 def resolve_path(value: str) -> Path:
@@ -254,4 +263,5 @@ def load_settings(path: str | Path | None = None) -> Settings:
         accounts=_build(AccountsConfig, "accounts", data),
         agent=_build(AgentConfig, "agent", data),
         orb=_build(OrbConfig, "orb", data),
+        study=_build(StudyConfig, "study", data),
     )

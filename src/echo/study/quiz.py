@@ -53,6 +53,21 @@ class QuizResult:
         return f"Quiz on {topic} done{ended}. {score}.{tail}"
 
 
+def gather_passages(search: Callable[[str], list], topic: str) -> list:
+    """Hits from a few angles, so scanned slides give content pages, not just the title
+    and outline pages that match the topic's name best."""
+    seen: set[str] = set()
+    found: list = []
+    for angle in ANGLES:
+        for hit in search(angle.format(topic=topic)):
+            key = " ".join(hit.text.split())
+            if key and key not in seen:
+                seen.add(key)
+                found.append(hit)
+    meaty = [h for h in found if len(" ".join(h.text.split())) >= MIN_PASSAGE_CHARS]
+    return (meaty or found)[:MAX_PASSAGES]
+
+
 def _json_in(text: str) -> Any:
     """The first JSON object or list in a model reply (models like to add words)."""
     text = text.strip()
@@ -78,18 +93,7 @@ class Quiz:
 
     # -- making questions ------------------------------------------------------------
     def passages(self, topic: str) -> list:
-        """Hits from a few angles, so scanned slides give content pages, not just the
-        title and outline pages that match the topic's name best."""
-        seen: set[str] = set()
-        found: list = []
-        for angle in ANGLES:
-            for hit in self.search(angle.format(topic=topic)):
-                key = " ".join(hit.text.split())
-                if key and key not in seen:
-                    seen.add(key)
-                    found.append(hit)
-        meaty = [h for h in found if len(" ".join(h.text.split())) >= MIN_PASSAGE_CHARS]
-        return (meaty or found)[:MAX_PASSAGES]
+        return gather_passages(self.search, topic)
 
     def questions(self, topic: str, count: int) -> list[Question]:
         hits = self.passages(topic)

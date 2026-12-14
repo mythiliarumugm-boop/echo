@@ -1,4 +1,5 @@
-"""Phase 7: the study helper (quizzes from your own files, notes from a lecture)."""
+"""Phase 7: the study helper: quizzes and explanations from your own files, notes from
+a lecture."""
 
 from __future__ import annotations
 
@@ -7,6 +8,7 @@ from typing import TYPE_CHECKING
 from echo.skills.base import Risk, Skill, SkillRegistry
 
 if TYPE_CHECKING:
+    from echo.study.explain import Explainer
     from echo.study.lecture import LectureNotes
     from echo.study.quiz import Quiz
 
@@ -16,7 +18,8 @@ LECTURE_QUESTION = ("I'll listen to this class and keep only the notes, no audio
 
 def register_study_skills(registry: SkillRegistry, quiz: Quiz | None = None,
                           default_questions: int = 5,
-                          lecture: LectureNotes | None = None) -> SkillRegistry:
+                          lecture: LectureNotes | None = None,
+                          explainer: Explainer | None = None) -> SkillRegistry:
     if quiz is not None:
         registry.register(Skill(
             "quiz_me",
@@ -32,6 +35,21 @@ def register_study_skills(registry: SkillRegistry, quiz: Quiz | None = None,
                                                          "max 10)"}},
              "required": ["topic"]},
             Risk.SAFE, final_reply=True))   # its own summary is the reply: nothing to reword
+    if explainer is not None:
+        registry.register(Skill(
+            "explain_from_notes",
+            "Explain a topic the user is studying, from their OWN slides and notes, out loud, "
+            "naming the pages used. Use for 'explain X like I'm new to it', 'explain X from my "
+            "slides/notes', or a course topic they are revising. Not for general questions "
+            "unrelated to their classes.",
+            lambda topic, level=None: explainer.explain(topic, level),
+            {"type": "object",
+             "properties": {"topic": {"type": "string", "description": "e.g. path compression"},
+                            "level": {"type": ["string", "null"],
+                                      "description": "'new' (default) or 'review' for exam "
+                                                     "revision"}},
+             "required": ["topic"]},
+            Risk.SAFE, read_only=True, final_reply=True))
     if lecture is not None:
         registry.register(Skill(
             "take_lecture_notes",

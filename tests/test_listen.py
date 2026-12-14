@@ -179,3 +179,15 @@ def test_assistant_opens_follow_up_window_after_replying(executor):
     e = Ears()
     Assistant("Echo", e, RecordingOutput(), RuleBasedBrain(executor), Conversation()).run()
     assert e.replies == 1
+
+
+def test_goodbye_works_without_the_wake_word():
+    class Wake:
+        def heard(self, clip):
+            return False
+
+    v, _, clock = ears(["goodbye", "what's the weather"], mode="both", wake_listener=Wake())
+    v.replied()
+    clock.t += 30                         # the 8 s follow-up window is over
+    assert v.hear() == "goodbye"          # still heard: going to sleep is harmless
+    assert v.hear() is None               # other sentences still need "Echo"

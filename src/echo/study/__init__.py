@@ -10,6 +10,7 @@ from echo.skills.base import Risk, Skill, SkillRegistry
 if TYPE_CHECKING:
     from echo.study.explain import Explainer
     from echo.study.lecture import LectureNotes
+    from echo.study.plan import StudyPlanner
     from echo.study.quiz import Quiz
 
 LECTURE_QUESTION = ("I'll listen to this class and keep only the notes, no audio. Does your "
@@ -19,7 +20,8 @@ LECTURE_QUESTION = ("I'll listen to this class and keep only the notes, no audio
 def register_study_skills(registry: SkillRegistry, quiz: Quiz | None = None,
                           default_questions: int = 5,
                           lecture: LectureNotes | None = None,
-                          explainer: Explainer | None = None) -> SkillRegistry:
+                          explainer: Explainer | None = None,
+                          planner: StudyPlanner | None = None) -> SkillRegistry:
     if quiz is not None:
         registry.register(Skill(
             "quiz_me",
@@ -64,5 +66,23 @@ def register_study_skills(registry: SkillRegistry, quiz: Quiz | None = None,
                                                       "e.g. CS240"}}},
             Risk.CONFIRM,
             confirm_question=lambda args: LECTURE_QUESTION,  # record only where allowed
+            final_reply=True))
+    if planner is not None:
+        registry.register(Skill(
+            "plan_study_sessions",
+            "Plan study sessions before an exam or deadline: finds free times in the user's "
+            "calendar, spread over the days before, reads them back and adds them after a "
+            "yes. Use for 'plan 3 study sessions before Friday's exam'.",
+            planner.add,
+            {"type": "object",
+             "properties": {"subject": {"type": "string", "description": "e.g. Algorithms"},
+                            "before": {"type": "string",
+                                       "description": "the exam or deadline date, YYYY-MM-DD"},
+                            "sessions": {"type": ["integer", "null"],
+                                         "description": "how many (default 3)"},
+                            "minutes": {"type": ["integer", "null"],
+                                        "description": "each session (default 60)"}},
+             "required": ["subject", "before"]},
+            Risk.CONFIRM, confirm_question=planner.question, risk_for=planner.risk_for,
             final_reply=True))
     return registry

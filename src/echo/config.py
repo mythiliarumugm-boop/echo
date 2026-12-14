@@ -190,10 +190,17 @@ class StudyConfig:
     answer_seconds: int = 30   # how long Echo waits for each spoken answer
     lecture_speech: str = "local"   # "local" = offline Whisper (audio never leaves the PC)
     lecture_max_minutes: int = 180  # notes stop by themselves after this
+    study_hours: str = "09:00-21:00"  # study sessions are planned inside these hours
 
     def __post_init__(self) -> None:
         if self.lecture_speech not in ("local", "cloud"):
             raise ConfigError('[study].lecture_speech must be "local" or "cloud"')
+        from echo.study.plan import parse_hours
+
+        try:
+            parse_hours(self.study_hours)
+        except ValueError as exc:
+            raise ConfigError(f"[study].study_hours: {exc}") from exc
 
 
 @dataclass(frozen=True)

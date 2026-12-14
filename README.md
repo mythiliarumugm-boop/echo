@@ -24,6 +24,7 @@ A voice-first AI assistant for Windows. You talk, Echo listens, thinks with a cl
 | "Remember that my sister Priya's birthday is on 3 June" | Saves a personal fact locally (passwords and card numbers are refused) |
 | "When is Priya's birthday?" · "What do you know about me?" · "Forget the parking thing" | Recalls, lists, or deletes (after asking you) |
 | "What did we talk about yesterday?" | Recalls summaries of past conversations |
+| "Take notes for this class" | Asks if recording is allowed, then transcribes on your PC (no audio kept) until "Echo, stop taking notes", and saves key points, definitions and to-dos |
 | "Quiz me on the Union-Find slides" | Asks questions out loud from your own slides, marks your spoken answers and names the page to review ("skip", "stop the quiz") |
 | "What does my HW3 ask me to write?" · "Summarise my calculus cheat sheet" | Answers from your own documents in Downloads / Documents / Desktop, naming the source |
 | "What's new in my Downloads?" · "Find my percolation files" · "Open HW3" | Lists, finds and opens files in your allowed folders |

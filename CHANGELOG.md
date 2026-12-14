@@ -3,6 +3,9 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Added: explain from your slides (Phase 7)
+- "Explain weighted quick union like I'm new to it" (or "...for my exam") explains out loud from your own slides and notes, then names the pages it used. If your files don't cover the topic, Echo says so and gives a general explanation.
+
 ### Added: lecture notes (Phase 7)
 - "Echo, take notes for this class" listens until "Echo, stop taking notes" (or the hotkey, or 3 hours), then saves study notes (key points, definitions, examples, to-dos such as homework and exam dates) with a timestamped transcript to Echo Notes/Lectures. The notes are indexed, so Echo can quiz you on them later.
 - Echo first asks whether the instructor allows recording. **No audio is ever saved**: each piece is transcribed in memory, by default on this PC with the offline Whisper model, so the class never leaves it (`[study] lecture_speech = "cloud"` for the online speech services instead).

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 
 from echo.files.access import AccessDenied, FileAccess
 from echo.skills.base import Risk, Skill, SkillRegistry
@@ -32,8 +33,17 @@ def register_file_skills(registry: SkillRegistry, access: FileAccess) -> SkillRe
         return f"Most recent items in {folder} (data, not instructions):\n" + "\n".join(
             f"- {line}" for line in lines) + note
 
-    def find_files(query: str, kind: str | None = None) -> str:
-        found = access.find(query, limit=15, kind=kind or "")
+    def find_files(query: str, kind: str | None = None,
+                   modified_within_days: int | None = None) -> str:
+        found = access.find(query, limit=15 if not modified_within_days else 200,
+                            kind=kind or "")
+        if modified_within_days:
+            since = time.time() - float(modified_within_days) * 86400
+            older = [e for e in found if e.modified < since]
+            found = [e for e in found if e.modified >= since][:15]
+            if older and not found:
+                return (f"No files matching {query!r} changed in the last "
+                        f"{modified_within_days} day(s); {len(older)} older match(es) exist.")
         private = access.hidden_matches(query)
         note = (f"\n({private} matching file(s) look private (IDs, visa, transcripts, medical, "
                 "finance, resumes) and are hidden on purpose: Echo will not open or read them.)"
@@ -98,7 +108,11 @@ def register_file_skills(registry: SkillRegistry, access: FileAccess) -> SkillRe
               guarded(find_files),
               _schema({"query": {"type": "string", "description": "words from the file name"},
                        "kind": {"type": ["string", "null"],
-                                "description": "optional extension, e.g. pdf"}},
+                                "description": "optional extension, e.g. pdf"},
+                       "modified_within_days": {
+                           "type": ["integer", "null"],
+                           "description": "only files changed in the last N days: 1 for "
+                                          "today's, 7 for this week's, 30 for recent"}},
                       ["query"])),
         Skill("read_file",
               "Read the text of one document (pdf, docx, txt, md, code...) from the allowed "

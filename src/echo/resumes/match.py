@@ -103,6 +103,8 @@ class ResumeMatcher:
         self.jobs = jobs
         self.clipboard, self.fetch, self.read = clipboard, fetch, read
         self.consent_file = consent_file or folder / ".echo-consent"
+        # The last job compared: (post, title, company, best resume file), for the drafts.
+        self.last_job: tuple[str, str, str, Path] | None = None
 
     # -- inputs ----------------------------------------------------------------------
     def resume_files(self) -> list[Path]:
@@ -182,6 +184,7 @@ class ResumeMatcher:
             return str(exc)
         title, company = self._about(job)
         fits: list[Fit] = []
+        by_name = {p.stem: p for p in files}
         for path in files:
             try:
                 fits.append(self.fit(job, path.stem, self.read(path)))
@@ -191,6 +194,7 @@ class ResumeMatcher:
             return "I couldn't compare your resumes right now: the language model didn't answer."
         fits.sort(key=lambda f: f.score, reverse=True)
         best = fits[0]
+        self.last_job = (job, title, company, by_name[best.resume])
         self.jobs.add(company, title, best.resume, best.score, best.missing)
         return self.describe(title, company, fits)
 

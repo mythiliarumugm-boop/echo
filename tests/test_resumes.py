@@ -146,3 +146,64 @@ def test_resumes_folder_is_hidden_from_file_search(tmp_path):
 def test_page_text_drops_scripts():
     html = "<html><script>var x=1</script><h1>Intern</h1><p>Python &amp; SQL</p></html>"
     assert page_text(html) == "Intern Python & SQL"
+
+
+# -- Phase 8.2: drafts -------------------------------------------------------------------
+from echo.resumes.drafts import DraftWriter, write_docx  # noqa: E402
+
+
+def drafts_for(matcher, written):
+    def ask(prompt):
+        return "# Alex\n## Skills\n- Python" if prompt.startswith("Tailor") else "Dear [Name],"
+    return DraftWriter(matcher, ask, today=lambda: dt.date(2026, 12, 15),
+                       write=lambda path, text: written.append((path, text)) or
+                       path.write_text(text, encoding="utf-8"))
+
+
+def test_drafts_for_the_job_compared_last(tmp_path):
+    matcher, _, _, folder = setup(tmp_path, scores={"Resume SWE": 50, "Resume Data": 80})
+    matcher.match()
+    matcher.clipboard = lambda: ""   # nothing new copied since
+    written: list = []
+    reply = drafts_for(matcher, written).write_drafts()
+    names = [p.name for p, _ in written]
+    assert names == ["2026-12-15 Acme Robotics Software Engineer Intern - Resume draft.docx",
+                     "2026-12-15 Acme Robotics Software Engineer Intern - Cover letter "
+                     "draft.docx"]
+    assert all(p.parent == folder / "Drafts" for p, _ in written)
+    assert "based on Resume Data" in reply and "haven't sent anything" in reply
+
+
+def test_drafts_never_overwrite(tmp_path):
+    matcher, *_ = setup(tmp_path)
+    matcher.match()
+    written: list = []
+    writer = drafts_for(matcher, written)
+    writer.write_drafts()
+    writer.write_drafts()
+    assert written[2][0].name.endswith("Resume draft (2).docx")
+
+
+def test_drafts_use_a_named_resume_and_say_when_missing(tmp_path):
+    matcher, *_ = setup(tmp_path)
+    written: list = []
+    writer = drafts_for(matcher, written)
+    assert "based on Resume Data" in writer.write_drafts("data")
+    assert "can't find a resume called design" in writer.write_drafts("design")
+
+
+def test_drafts_prompts_forbid_inventing(tmp_path):
+    from echo.resumes.drafts import LETTER_PROMPT, RESUME_PROMPT
+    assert "Never add a skill" in RESUME_PROMPT and "only if true" in RESUME_PROMPT
+    assert "never invent" in LETTER_PROMPT
+
+
+def test_word_file(tmp_path):
+    from docx import Document
+
+    path = tmp_path / "d.docx"
+    write_docx(path, "# Alex Sample\n## Skills\n- **Python**\nA paragraph.")
+    doc = Document(str(path))
+    assert [(p.style.name, p.text) for p in doc.paragraphs] == [
+        ("Heading 1", "Alex Sample"), ("Heading 2", "Skills"), ("List Bullet", "Python"),
+        ("Normal", "A paragraph.")]

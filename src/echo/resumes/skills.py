@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from echo.resumes.drafts import DraftWriter
 from echo.resumes.jobs import STATUSES, JobList
 from echo.resumes.match import CONSENT, ResumeMatcher
 from echo.skills.base import Risk, Skill, SkillRegistry
 
 
 def register_resume_skills(registry: SkillRegistry, matcher: ResumeMatcher,
-                           jobs: JobList) -> SkillRegistry:
+                           jobs: JobList, drafts: DraftWriter | None = None) -> SkillRegistry:
     def consent_first(args: dict) -> tuple[Risk, str]:
         # The first time, resume text leaving the PC needs a yes; after that, no question.
         return (Risk.SAFE, "") if matcher.consented else (Risk.CONFIRM, "")
@@ -22,6 +23,21 @@ def register_resume_skills(registry: SkillRegistry, matcher: ResumeMatcher,
         lambda: matcher.match(),
         risk=Risk.SAFE, confirm_question=lambda args: CONSENT, risk_for=consent_first,
         final_reply=True))
+
+    if drafts is not None:
+        registry.register(Skill(
+            "write_application_drafts",
+            "Write a tailored resume draft and a cover letter draft (Word files) for the job "
+            "post on the clipboard, or the job compared last, for the user to review. Use for "
+            "'tailor my resume for this job', 'write a cover letter for this job'. It never "
+            "sends or submits anything.",
+            lambda resume=None: drafts.write_drafts(resume),
+            {"type": "object",
+             "properties": {"resume": {"type": ["string", "null"],
+                                       "description": "which resume, only if the user named "
+                                                      "one"}}},
+            risk=Risk.SAFE, confirm_question=lambda args: CONSENT, risk_for=consent_first,
+            final_reply=True))
 
     def set_status(company: str, status: str) -> str:
         try:

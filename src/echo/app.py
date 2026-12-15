@@ -447,12 +447,42 @@ def build_agent(settings: Settings, registry: SkillRegistry, policy: PermissionP
     log.info("screen tasks: on (%s)", cfg.autonomy)
 
 
+def documents_folder() -> Path:
+    onedrive_docs = Path.home() / "OneDrive" / "Documents"
+    return onedrive_docs if onedrive_docs.is_dir() else Path.home() / "Documents"
+
+
 def notes_folder(settings: Settings) -> Path:
     if settings.files.notes_folder:
         return resolve_path(settings.files.notes_folder)
-    onedrive_docs = Path.home() / "OneDrive" / "Documents"
-    docs = onedrive_docs if onedrive_docs.is_dir() else Path.home() / "Documents"
-    return docs / "Echo Notes"
+    return documents_folder() / "Echo Notes"
+
+
+def resumes_folder(settings: Settings) -> Path:
+    if settings.resumes.folder:
+        return resolve_path(settings.resumes.folder)
+    return documents_folder() / "Echo Resumes"
+
+
+def build_resumes(settings: Settings, registry: SkillRegistry, brain: Brain) -> None:
+    """Phase 8: resume-to-job matching and the job list (needs a cloud language model)."""
+    if not settings.resumes.enabled:
+        return
+    ask = make_ask_llm(brain)
+    if ask is None:
+        return
+    from echo.resumes.jobs import JobList
+    from echo.resumes.match import ResumeMatcher
+    from echo.resumes.skills import register_resume_skills
+
+    folder = resumes_folder(settings)
+    try:
+        folder.mkdir(parents=True, exist_ok=True)   # so it's there to copy resumes into
+    except OSError as exc:
+        log.warning("resumes folder: %s", exc)
+    jobs = JobList(folder / "Job list.csv")
+    register_resume_skills(registry, ResumeMatcher(folder, ask, jobs), jobs)
+    log.info("resume helper: on (reads only %s)", folder.name)
 
 
 def connect_accounts(settings: Settings) -> dict:
@@ -517,7 +547,8 @@ def build_files(settings: Settings, registry: SkillRegistry):
     set_private_words(cfg.private_words)
     roots = list(dict.fromkeys(resolve_path(f).resolve() for f in cfg.allowed_folders))
     access = FileAccess([r for r in roots if r.is_dir()],
-                        excluded=[PROJECT_ROOT, resolve_path(settings.knowledge.db_path).parent],
+                        excluded=[PROJECT_ROOT, resolve_path(settings.knowledge.db_path).parent,
+                                  resumes_folder(settings)],  # only the resume skills read it
                         max_read_chars=cfg.max_read_chars)
     if not access.roots:
         log.warning("file access: none of the allowed folders exist")
@@ -856,6 +887,7 @@ def build_assistant(settings: Settings, text_mode: bool = False) -> Assistant:
     build_agent(settings, registry, policy, brain, ears, mouth, control)
     build_study(settings, registry, brain, ears, mouth, context_provider, control,
                 accounts)
+    build_resumes(settings, registry, brain)
 
     if not text_mode:
         build_orb(settings, ears, mouth, brain)

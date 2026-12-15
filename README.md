@@ -27,6 +27,7 @@ A voice-first AI assistant for Windows. You talk, Echo listens, thinks with a cl
 | "Take notes for this class" | Asks if recording is allowed, then transcribes on your PC (no audio kept) until "Echo, stop taking notes", and saves key points, definitions and to-dos |
 | "Explain weighted quick union like I'm new to it" | Explains from your own slides out loud and names the pages it used (or says they don't cover it) |
 | "Plan 3 study sessions before Friday's exam" | Finds free times in your calendar, reads them back, and adds them after you say yes |
+| "How well do my resumes fit this job?" (after copying the job post) | Scores each resume in your Echo Resumes folder, names matching and missing skills, and adds the job to your list. Never applies for you |
 | "Quiz me on the Union-Find slides" | Asks questions out loud from your own slides, marks your spoken answers and names the page to review ("skip", "stop the quiz") |
 | "What does my HW3 ask me to write?" · "Summarise my calculus cheat sheet" | Answers from your own documents in Downloads / Documents / Desktop, naming the source |
 | "What's new in my Downloads?" · "Find my percolation files" · "Open HW3" | Lists, finds and opens files in your allowed folders |

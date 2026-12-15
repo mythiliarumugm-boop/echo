@@ -3,6 +3,9 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Added: tailored drafts (Phase 8)
+- "Tailor my resume for this job" / "write a cover letter for this job" writes two Word drafts to `Echo Resumes/Drafts`: the resume reordered and reworded for the job using only what it already says, and a cover letter. Skills you lack are never claimed; they appear as "[Consider adding, only if true: ...]", and anything to fill in is in brackets. Drafts never overwrite each other, and nothing is sent.
+
 ### Added: resume match and job list (Phase 8)
 - Copy a job post (the text, or its link) and ask "How well do my resumes fit this job?". Echo scores each resume in `Documents/Echo Resumes` from 0 to 100, says which skills match and which are missing, and gives one honest tip that never invents experience.
 - Every job checked goes on a job list (`Job list.csv` in that folder, opens in Excel). "What's on my job list?", "Mark the Acme job as applied".

@@ -471,6 +471,7 @@ def build_resumes(settings: Settings, registry: SkillRegistry, brain: Brain) -> 
     ask = make_ask_llm(brain)
     if ask is None:
         return
+    from echo.resumes.drafts import DraftWriter
     from echo.resumes.jobs import JobList
     from echo.resumes.match import ResumeMatcher
     from echo.resumes.skills import register_resume_skills
@@ -481,7 +482,8 @@ def build_resumes(settings: Settings, registry: SkillRegistry, brain: Brain) -> 
     except OSError as exc:
         log.warning("resumes folder: %s", exc)
     jobs = JobList(folder / "Job list.csv")
-    register_resume_skills(registry, ResumeMatcher(folder, ask, jobs), jobs)
+    matcher = ResumeMatcher(folder, ask, jobs)
+    register_resume_skills(registry, matcher, jobs, DraftWriter(matcher, ask))
     log.info("resume helper: on (reads only %s)", folder.name)
 
 

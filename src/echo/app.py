@@ -802,6 +802,28 @@ def build_orb(settings: Settings, ears, mouth, brain) -> None:
         ears.say = mouth.say   # the wake greeting and "Yes?" pulse too
 
 
+def build_interrupter(settings: Settings, ears, mouth, control) -> None:
+    """Say "stop" or "Echo, wait" while Echo talks to cut it off. Checked offline only."""
+    recorder = getattr(ears, "recorder", None)
+    stt = getattr(getattr(ears, "wake_listener", None), "stt", None)
+    if not settings.listen.interrupt_by_voice or recorder is None or stt is None:
+        return
+    if not hasattr(mouth, "stop"):
+        return
+    from echo.speech.interrupt import Interrupter
+
+    say = mouth.say
+    listening_say = Interrupter(recorder, stt, mouth.stop).wrap(say)
+
+    def say_maybe_listening(text: str) -> None:
+        if control is not None and control.running:
+            return say(text)   # a task's own "stop" listener has the microphone
+        return listening_say(text)
+
+    mouth.say = say_maybe_listening
+    log.info("interrupt by voice: on")
+
+
 def build_assistant(settings: Settings, text_mode: bool = False) -> Assistant:
     notices = ServiceNotices(settings.notices.spoken, settings.notices.usage_warning)
     registry = register_builtin_skills(SkillRegistry())
@@ -837,6 +859,7 @@ def build_assistant(settings: Settings, text_mode: bool = False) -> Assistant:
 
     if not text_mode:
         build_orb(settings, ears, mouth, brain)
+        build_interrupter(settings, ears, mouth, control)
 
     episodes = getattr(context_provider, "episodes", None)
     if episodes is not None:

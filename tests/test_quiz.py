@@ -158,3 +158,10 @@ def test_passages_search_several_angles_and_skip_title_slides():
     quiz = Quiz(search, FakeLLM(), print, lambda: None, label)
     assert quiz.passages("union find") == [Hit(body, "UF", 9)]   # no title, no duplicate
     assert len(searched) > 2
+
+
+def test_silence_says_it_heard_nothing():
+    quiz, said = make(FakeLLM(QUESTIONS), [None, None, None, "skip"])
+    quiz.run("union find")
+    assert said[2].startswith("I didn't hear an answer. The answer is: the root.")
+    assert not said[4].startswith("I didn't hear")   # a skip is not silence

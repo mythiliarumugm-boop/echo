@@ -16,7 +16,8 @@ from echo.speech.wake_phrase import WAKE_PHRASE, is_quit_command, is_sleep_comma
 log = logging.getLogger(__name__)
 
 EXIT_WORDS = {"bye", "goodbye", "exit", "quit", "shutdown"}
-YES_WORDS = {"yes", "yeah", "yep", "sure", "ok", "okay", "confirm", "proceed"}
+YES_WORDS = {"yes", "yeah", "yep", "yup", "sure", "ok", "okay", "confirm", "proceed",
+             "allowed", "allows", "go"}
 NO_WORDS = {"no", "nope", "don't", "dont", "not", "cancel", "stop", "never"}
 
 
@@ -71,6 +72,12 @@ def is_affirmative(text: str | None) -> bool:
     return bool(words & YES_WORDS) and not (words & NO_WORDS)
 
 
+def is_negative(text: str | None) -> bool:
+    """A clear no ("no", "don't", "cancel")."""
+    words = set((text or "").lower().replace(",", " ").replace(".", " ").split())
+    return bool(words & NO_WORDS)
+
+
 class Assistant:
     def __init__(
         self,
@@ -92,11 +99,19 @@ class Assistant:
 
     def ask_yes_no(self, question: str) -> bool:
         """Used by the safety policy to confirm risky actions."""
-        self.mouth.say(question)
         replied = getattr(self.ears, "replied", None)
-        if replied is not None:
-            replied()  # a plain "yes" counts: no need to say "Echo, yes"
-        return is_affirmative(self.ears.hear())
+        for attempt in range(2):
+            self.mouth.say(question if attempt == 0 else "Sorry, I didn't catch that. "
+                                                         "Yes or no?")
+            if replied is not None:
+                replied()  # a plain "yes" counts: no need to say "Echo, yes"
+            answer = self.ears.hear()
+            log.info("yes/no answer heard: %r", (answer or "")[:80])
+            if is_affirmative(answer):
+                return True
+            if is_negative(answer):
+                return False
+        return False   # still unclear: never a yes
 
     @property
     def can_sleep(self) -> bool:

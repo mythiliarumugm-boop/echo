@@ -3,6 +3,15 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Added: interrupt Echo by voice
+- Say "stop", "okay stop" or "Echo, wait" while Echo is talking to cut it off mid-sentence. Checked on this PC by the offline model, and Echo's own voice coming back through the speakers is ignored. `[listen] interrupt_by_voice`. The hotkey still works too.
+### Changed: conversations flow
+- After Echo answers you have 15 s (was 8 s) to reply without saying "Echo", so a conversation flows; after 15 s of quiet, start with "Echo" again.
+### Fixed (from the Phase 7 voice test)
+- A yes/no question with an unclear reply (e.g. a video playing over it) is asked once more instead of counting as "no". That is why lecture notes didn't start.
+- Quiz: if no answer is heard, Echo says so before giving the answer.
+- Explain uses short scanned slides instead of falling back to a general explanation.
+
 ### Added: study plans (Phase 7)
 - "Plan 3 study sessions before Friday's exam" finds free times in your calendar, spread over the days before (the last one the day before), with 15 minutes around your events and inside `[study] study_hours` (9 AM to 9 PM). Echo reads the exact times back and adds them only after a yes. The times are worked out in code, not guessed by the language model, and a plan that can't work (a past date, a full calendar) is explained without asking.
 

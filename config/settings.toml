@@ -250,3 +250,12 @@ lecture_max_minutes = 180
 # "Plan 3 study sessions before Friday's exam": free times from your calendar, inside these
 # hours, read back before anything is added.
 study_hours = "09:00-21:00"
+
+[resumes]
+# Phase 8: "How well do my resumes fit this job?" (copy the job post or its link first).
+# Resumes are read ONLY from this folder, and only when you ask; everywhere else they stay
+# hidden. The folder is never searched or indexed. Before the first comparison Echo asks
+# once whether the resume text may go to the cloud language model. Echo never applies,
+# sends or submits anything.
+enabled = true
+folder = ""   # "" = Documents/Echo Resumes

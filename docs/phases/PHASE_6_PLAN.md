@@ -64,9 +64,9 @@ Done when: notes from one real lecture recording, and a quiz from one slide deck
 - Resume text is sent to the cloud model to compare it with a job post. Echo says so the first time, and you can choose a local model instead.
 
 Features:
-- **Match:** "How well do my resumes fit this job?" (a pasted link or the page open in Chrome) gives a score per resume, the matching skills and the missing ones.
+- **Match** ✅ (built; the job post comes from the clipboard): "How well do my resumes fit this job?" (a pasted link or the page open in Chrome) gives a score per resume, the matching skills and the missing ones.
 - **Tailor:** writes a tailored resume draft and a cover letter draft to Documents, as Word files. You review and edit them.
-- **Track:** a simple list of jobs you've looked at, with the match score and status.
+- **Track** ✅ (built): a simple list of jobs you've looked at, with the match score and status.
 - **Applying stays with you.** Echo never submits an application, sends an email to an employer or creates accounts. A stretch goal: Echo fills in an application form on screen **and stops before Submit** (the safety layer already asks before any submit button).
 
 **Not in scope:** auto-applying to jobs. A submitted application can't be taken back, and job sites usually forbid bots.

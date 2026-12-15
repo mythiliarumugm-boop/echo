@@ -3,6 +3,11 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Added: resume match and job list (Phase 8)
+- Copy a job post (the text, or its link) and ask "How well do my resumes fit this job?". Echo scores each resume in `Documents/Echo Resumes` from 0 to 100, says which skills match and which are missing, and gives one honest tip that never invents experience.
+- Every job checked goes on a job list (`Job list.csv` in that folder, opens in Excel). "What's on my job list?", "Mark the Acme job as applied".
+- **Privacy:** resumes are read only from that folder and only when you ask; the folder is never searched or indexed, and resumes elsewhere stay hidden. Before the first comparison Echo asks once whether resume text may go to the cloud language model. **Echo never applies, sends or submits anything.**
+
 ### Added: interrupt Echo by voice
 - Say "stop", "okay stop" or "Echo, wait" while Echo is talking to cut it off mid-sentence. Checked on this PC by the offline model, and Echo's own voice coming back through the speakers is ignored. `[listen] interrupt_by_voice`. The hotkey still works too.
 ### Changed: conversations flow

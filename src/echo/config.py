@@ -205,6 +205,13 @@ class StudyConfig:
 
 
 @dataclass(frozen=True)
+class ResumesConfig:
+    """Phase 8: resumes are read ONLY from this folder, only when you ask. Never submits."""
+    enabled: bool = True
+    folder: str = ""   # "" = Documents/Echo Resumes (created empty on first start)
+
+
+@dataclass(frozen=True)
 class Settings:
     assistant: AssistantConfig = field(default_factory=AssistantConfig)
     audio: AudioConfig = field(default_factory=AudioConfig)
@@ -222,6 +229,7 @@ class Settings:
     agent: AgentConfig = field(default_factory=AgentConfig)
     orb: OrbConfig = field(default_factory=OrbConfig)
     study: StudyConfig = field(default_factory=StudyConfig)
+    resumes: ResumesConfig = field(default_factory=ResumesConfig)
 
 
 def resolve_path(value: str) -> Path:
@@ -278,4 +286,5 @@ def load_settings(path: str | Path | None = None) -> Settings:
         agent=_build(AgentConfig, "agent", data),
         orb=_build(OrbConfig, "orb", data),
         study=_build(StudyConfig, "study", data),
+        resumes=_build(ResumesConfig, "resumes", data),
     )

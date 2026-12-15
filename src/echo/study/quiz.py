@@ -169,15 +169,18 @@ class Quiz:
         for i, q in enumerate(questions, 1):
             self.say(f"Question {i}. {q.question}")
             reply = self._answer()
+            log.info("quiz: question %d answer heard: %r", i, (reply or "")[:120])
             if reply is not None and STOP.search(reply):
                 result.stopped = True
                 break
             result.asked += 1
             if reply is None or SKIP.match(reply):
                 result.review.append(q.source)
-                self.say(f"The answer is: {q.answer}. That's in {q.source}.")
+                heard = "I didn't hear an answer. " if reply is None else ""
+                self.say(f"{heard}The answer is: {q.answer}. That's in {q.source}.")
                 continue
             mark, feedback = self.mark(q, reply)
+            log.info("quiz: question %d marked %s", i, mark)
             if mark == "right":
                 result.right += 1
                 self.say(feedback or "Right.")

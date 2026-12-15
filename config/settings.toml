@@ -192,7 +192,10 @@ enabled = true
 #   "hotkey"    - only after pressing the hotkey (push-to-talk)
 #   "both"      - wake word OR hotkey
 mode = "both"
-follow_up_seconds = 8          # after Echo answers, you can reply without saying "Echo"
+follow_up_seconds = 15         # after Echo answers, you can reply without saying "Echo"
+                               # (a conversation flows; after 15 s quiet, "Echo" again)
+interrupt_by_voice = true      # say "stop" or "Echo, wait" while Echo talks to cut it off.
+                               # Checked on this PC by the offline model; needs it.
 hotkey = "ctrl+alt+e"          # press: Echo stops talking and listens to you ("E" for Echo).
                                # If another app already uses it, Echo picks a free backup.
 # Sleep and wake. While asleep, ONLY "Hey Echo, come online" wakes Echo, and it is

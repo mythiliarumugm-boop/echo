@@ -130,7 +130,8 @@ class ListenConfig:
     mode: str = "both"  # always | wake_word | hotkey | both
     wake_words: tuple[str, ...] = ("hey echo", "hi echo", "ok echo", "okay echo", "echo",
                                    "eko", "ekko", "ecko", "eco")
-    follow_up_seconds: float = 8.0  # after a reply, no wake word needed for this long
+    follow_up_seconds: float = 15.0  # after a reply, no wake word needed for this long
+    interrupt_by_voice: bool = True  # "stop" / "Echo, wait" cuts Echo off (offline check)
     hotkey: str = "ctrl+alt+e"  # push-to-talk, and stop Echo mid-sentence ("E" for Echo)
     # Sleep: "Hey Echo, come online" is checked ON THIS PC (offline Whisper base.en);
     # while asleep nothing is sent to the online speech service.

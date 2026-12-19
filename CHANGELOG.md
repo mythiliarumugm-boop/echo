@@ -3,65 +3,40 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
-### Fixed (from a full end-to-end test of Phases 7-8)
-- **The start of what you say is no longer lost.** Echo used to drop all recently captured audio each time it started listening again; in a noisy room, words spoken while it was transcribing a noise were thrown away ("Echo, quiz me..." became "...quiz me"). Now audio is dropped only after Echo itself has spoken. Pre-roll is 0.5 s (was 0.3).
-- **Echo no longer goes deaf after the laptop sleeps**: a microphone that sends no sound for 3 s is opened again.
-- **Saying no always gets "Okay, I won't do that."** The model can't improvise a reply such as "I've scheduled two study sessions" after you refused, or try another way. Claims about study sessions are also checked.
-- **Interrupting by voice** now listens in short overlapping slices (Echo's own voice never pauses long enough for a normal recording to end) and ignores the words Echo is saying. It works reliably when Echo's voice doesn't reach the microphone (headphones); over loud laptop speakers, use Ctrl+Alt+E.
-- A stray argument from the model (e.g. `{"": {}}`) is ignored instead of failing the call. Before, it made Echo ask the resume consent question twice.
-- Explanations are shorter (about 70 words); "1 minute" not "1 minutes"; no double full stop in quiz answers.
 
-### Added: tailored drafts (Phase 8)
-- "Tailor my resume for this job" / "write a cover letter for this job" writes two Word drafts to `Echo Resumes/Drafts`: the resume reordered and reworded for the job using only what it already says, and a cover letter. Skills you lack are never claimed; they appear as "[Consider adding, only if true: ...]", and anything to fill in is in brackets. Drafts never overwrite each other, and nothing is sent.
+## [1.3.0] - 2026-12-18
+Phases 6, 7 and 8: the orb, the study helper and the resume helper. Every feature below was tested end to end with the real speech recognition, language model, skills and voice.
 
-### Added: resume match and job list (Phase 8)
-- Copy a job post (the text, or its link) and ask "How well do my resumes fit this job?". Echo scores each resume in `Documents/Echo Resumes` from 0 to 100, says which skills match and which are missing, and gives one honest tip that never invents experience.
-- Every job checked goes on a job list (`Job list.csv` in that folder, opens in Excel). "What's on my job list?", "Mark the Acme job as applied".
-- **Privacy:** resumes are read only from that folder and only when you ask; the folder is never searched or indexed, and resumes elsewhere stay hidden. Before the first comparison Echo asks once whether resume text may go to the cloud language model. **Echo never applies, sends or submits anything.**
-
-### Added: interrupt Echo by voice
-- Say "stop", "okay stop" or "Echo, wait" while Echo is talking to cut it off mid-sentence. Checked on this PC by the offline model, and Echo's own voice coming back through the speakers is ignored. `[listen] interrupt_by_voice`. The hotkey still works too.
-### Changed: conversations flow
-- After Echo answers you have 15 s (was 8 s) to reply without saying "Echo", so a conversation flows; after 15 s of quiet, start with "Echo" again.
-### Fixed (from the Phase 7 voice test)
-- A yes/no question with an unclear reply (e.g. a video playing over it) is asked once more instead of counting as "no". That is why lecture notes didn't start.
-- Quiz: if no answer is heard, Echo says so before giving the answer.
-- Explain uses short scanned slides instead of falling back to a general explanation.
-
-### Added: study plans (Phase 7)
-- "Plan 3 study sessions before Friday's exam" finds free times in your calendar, spread over the days before (the last one the day before), with 15 minutes around your events and inside `[study] study_hours` (9 AM to 9 PM). Echo reads the exact times back and adds them only after a yes. The times are worked out in code, not guessed by the language model, and a plan that can't work (a past date, a full calendar) is explained without asking.
-
-### Added: explain from your slides (Phase 7)
-- "Explain weighted quick union like I'm new to it" (or "...for my exam") explains out loud from your own slides and notes, then names the pages it used. If your files don't cover the topic, Echo says so and gives a general explanation.
-
-### Added: lecture notes (Phase 7)
-- "Echo, take notes for this class" listens until "Echo, stop taking notes" (or the hotkey, or 3 hours), then saves study notes (key points, definitions, examples, to-dos such as homework and exam dates) with a timestamped transcript to Echo Notes/Lectures. The notes are indexed, so Echo can quiz you on them later.
-- Echo first asks whether the instructor allows recording. **No audio is ever saved**: each piece is transcribed in memory, by default on this PC with the offline Whisper model, so the class never leaves it (`[study] lecture_speech = "cloud"` for the online speech services instead).
-- Long classes are summarised in parts, then merged; if the language model can't be reached, the transcript is still saved.
-
-### Added: quiz me (Phase 7)
-- "Quiz me on the Union-Find slides" asks 5 questions made only from your own indexed files, listens to each spoken answer, marks it (right / partly / wrong, ignoring speech-to-text slips) and names the slide or page to review. Say "skip" to hear the answer, "stop the quiz" to end; the score comes at the end.
-- Passages are gathered from several angles (how it works, running time, examples), so scanned slide decks give content pages, not just title and outline slides. `[study] enabled / quiz_questions / answer_seconds`.
-
-### Fixed: going to sleep
-- "Goodbye", "go offline" or "go to sleep" now always works while Echo is awake, with no "Echo" first. Before, it was ignored more than 8 s after Echo's last answer. Going to sleep is harmless, even if someone nearby says it.
-
-### Fixed: the last evaluation task (5/5)
-- Moving files is always done with the file tools: dragging files or using File Explorer on screen is sent back, and requests about files always offer every file tool.
-- Echo can't claim it moved, deleted, renamed, created, saved, sent or added something that didn't happen: such a reply is sent back once, then corrected.
-- "This week's" / "today's" / "recent" files: `find_files` can filter by date.
-- An invalid tool call from the model gets a second chance instead of ending the request.
-- If a yes/no read-back can't be built, Echo asks in plain words instead of reading out the tool's description.
 ### Added: the orb (Phase 6)
 - A light in the middle of the screen with no fixed shape: a blue ombre (light blue middle to midnight navy edge) with a glowing gold rim and gold currents inside. It is hidden while Echo sleeps, breathes while it listens, swirls while it thinks and **pulses with Echo's voice** while it talks. During screen tasks it moves to a small badge in the corner.
-- The window is see-through and click-through and never takes the keyboard focus. It runs in its own process, so Echo carries on if it fails. `[orb] enabled / size`; needs the new `orb` extra (PySide6).
-- Echo now plays its own voice so the orb can follow the loudness. "Stop" and Ctrl+Alt+E still cut it off mid-sentence, and if that fails it falls back to the old way of speaking.
-- Try it without starting Echo: `python -m echo.ui.orb --demo`.
+- See-through, click-through and never takes the keyboard focus. It runs in its own process, so Echo carries on if it fails. `[orb] enabled / size`; needs the `orb` extra (PySide6). Try it alone: `python -m echo.ui.orb --demo`.
+- Demo GIFs in the README (private details blurred).
+
+### Added: the study helper (Phase 7)
+- **Quiz me:** "Quiz me on the Union-Find slides" asks questions made only from your own indexed files, listens to each spoken answer, marks it (right / partly / wrong, ignoring speech-to-text slips) and names the slide or page to review. "Skip" gives the answer, "stop the quiz" ends it, and the score comes at the end. Passages are gathered from several angles, so scanned decks give content pages, not title slides.
+- **Explain:** "Explain weighted quick union like I'm new to it" (or "...for my exam") explains out loud in about 70 words from your slides and names the pages. If your files don't cover it, Echo says so and explains generally.
+- **Lecture notes:** "Echo, take notes for this class" asks whether the instructor allows recording, then listens until "Echo, stop taking notes" (or the hotkey, or 3 hours). It saves key points, definitions, examples and to-dos (homework, exam dates) with a timestamped transcript to Echo Notes/Lectures, where Echo can quiz you on them. **No audio is ever saved**, and by default it is transcribed on this PC, so the class never leaves it.
+- **Study plans:** "Plan 3 study sessions before Friday's exam" finds free times in your calendar in code (spread over the days before, 15 minutes around events, within `[study] study_hours`), reads the exact times back and adds them only after a yes.
+
+### Added: the resume helper (Phase 8)
+- **Match:** copy a job post (text or link) and ask "How well do my resumes fit this job?". Each resume in `Documents/Echo Resumes` gets a score out of 100, the matching and missing skills, and one honest tip.
+- **Tailored drafts:** "Tailor my resume for this job" writes a resume draft and a cover letter draft in Word to `Echo Resumes/Drafts`, using only what your resume says. Skills you lack appear as "[Consider adding, only if true: ...]"; drafts never overwrite each other.
+- **Job list:** `Job list.csv` (opens in Excel). "What's on my job list?", "Mark the Acme job as applied".
+- **Privacy:** resumes are read only from that folder, only when you ask; it is never searched or indexed, and resumes elsewhere stay hidden. Echo asks once before resume text first goes to the cloud model. **Echo never applies, sends or submits anything.**
+
+### Added: conversation
+- **Interrupt by voice:** say "stop" or "Echo, wait" while Echo talks. It is checked on this PC, and Echo's own words are ignored. It is reliable when Echo's voice doesn't reach the microphone (headphones); over loud laptop speakers, use Ctrl+Alt+E. `[listen] interrupt_by_voice`.
+- Conversations flow: after an answer you have 15 s (was 8 s) to reply without "Echo".
+- "Goodbye" / "go offline" works at any time while Echo is awake, without "Echo" first.
+
 ### Fixed
-- Finding files by spoken name: "homework 5" now finds `HW5.pdf` (also `hw_5`, `Homework 05`, but not `HW15`); likewise lecture/lec and chapter/ch. Before, single digits were ignored.
-- Vague file requests ("show my hw5") work: Echo searches every allowed folder, opens the best match straight away (documents before code or zip files) and names one or two other close matches. It never asks where a file is.
-- When no file name matches, Echo lists the closest names instead of "not found" (spelling slips are fine; a number you say must be in the name).
-- Daily-limit notices no longer promise a reset "in about 2 minutes" when only a little of a rolling limit frees up. OpenRouter's free daily limit now says when it resets (midnight UTC).
+- **The start of what you say is no longer lost.** Recent audio used to be thrown away each time Echo listened again, so in a noisy room "Echo, quiz me..." could become "...quiz me". It is now dropped only after Echo itself has spoken; pre-roll is 0.5 s.
+- **Echo no longer goes deaf after the laptop sleeps:** a microphone that sends no sound for 3 s is opened again.
+- **Saying no always gets "Okay, I won't do that."** The model can't improvise "I've scheduled..." after a refusal or try another way, and claims it makes are checked against what really ran.
+- An unclear yes/no reply (e.g. a video playing over it) is asked once more instead of counting as "no".
+- Finding files by spoken name ("homework 5" finds `HW5.pdf`); vague requests open the best match and name close ones; no match lists the closest names. "This week's" files filter by date.
+- Moving files always uses the file tools, never dragging on screen; a stray or invalid tool call from the model no longer fails the request.
+- Daily-limit notices say when limits really reset.
 
 ## [1.0.0] - 2026-12-09
 The desktop agent. Evaluation: 4 of 5 tasks passed at release with 0 unconfirmed risky actions; task 1 (moving homework PDFs into a new folder) passed on retest on 2026-12-13, so **5 of 5**. See the [results](docs/phases/PHASE_5_PLAN.md).

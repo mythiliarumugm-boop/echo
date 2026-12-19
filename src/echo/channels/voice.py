@@ -188,13 +188,19 @@ class VoiceInput:
 
 
 class VoiceOutput:
-    def __init__(self, tts: TextToSpeech, assistant_name: str = "Echo") -> None:
+    def __init__(self, tts: TextToSpeech, assistant_name: str = "Echo",
+                 on_spoken: Callable[[], None] | None = None) -> None:
         self.tts = tts
         self.name = assistant_name
+        self.on_spoken = on_spoken   # e.g. tell the recorder its buffer holds Echo's voice
 
     def say(self, text: str) -> None:
         print(f"{self.name}: {text}")
-        self.tts.speak(text)
+        try:
+            self.tts.speak(text)
+        finally:
+            if self.on_spoken is not None:
+                self.on_spoken()
 
     def stop(self) -> None:
         """Stop talking now (hotkey). Only voices that support it (SAPI) can be cut off."""

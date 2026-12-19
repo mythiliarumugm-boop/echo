@@ -28,7 +28,7 @@ class AudioConfig:
     vad: str = "silero"  # "silero" (speech model) or "energy" (old loudness threshold)
     vad_model_path: str = "data/models/silero/silero_vad.onnx"
     vad_threshold: float = 0.5
-    pre_roll: float = 0.3
+    pre_roll: float = 0.5
     min_speech: float = 0.25
     input_device: str = ""  # "" = Windows default; or part of the mic's name, or its index
     continuation_wait: float = 4.0  # if a sentence sounds unfinished, wait this long for more

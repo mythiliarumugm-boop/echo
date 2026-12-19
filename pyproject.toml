@@ -31,6 +31,7 @@ google = ["google-api-python-client>=2", "google-auth-oauthlib>=1", "google-auth
 agent = ["comtypes>=1.2", "pillow>=10"]
 # Phase 6: the on-screen orb.
 orb = ["PySide6-Essentials>=6.8"]
+aec = ["livekit>=1.0"]   # echo cancellation, so "stop" is heard over Echo's own voice
 dev = ["pytest>=8", "ruff>=0.5"]
 
 [project.scripts]

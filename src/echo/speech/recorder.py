@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 import queue
 import time
+from collections.abc import Callable
 
 import numpy as np
 import sounddevice as sd
@@ -55,6 +56,7 @@ class SileroRecorder:
         self._queue: queue.Queue[np.ndarray] = queue.Queue()
         self._stream = self._open()
         self._silent_since: float | None = None
+        self.on_frame: Callable[[np.ndarray], None] | None = None   # e.g. the orb's ripple
         # True after Echo spoke: its own voice is in the buffer and must be dropped. Audio
         # captured while Echo was only transcribing is kept, so the start of what you said
         # in that moment isn't lost.
@@ -78,6 +80,11 @@ class SileroRecorder:
         try:
             frame = self._queue.get(timeout=0.5)
             self._silent_since = None
+            if self.on_frame is not None:
+                try:
+                    self.on_frame(frame)
+                except Exception:   # a display hook must never stop listening
+                    self.on_frame = None
             return frame
         except queue.Empty:
             now = time.monotonic()
@@ -136,7 +143,8 @@ class SileroRecorder:
             if not detector.started and time.monotonic() > deadline:
                 return None
 
-    def window(self, seconds: float, flush: bool = False) -> AudioClip | None:
+    def window(self, seconds: float, flush: bool = False,
+               process: Callable[[np.ndarray], np.ndarray] | None = None) -> AudioClip | None:
         """The next `seconds` of raw audio, speech or not (for hearing "stop" while Echo
         talks: its voice never pauses long enough for an utterance to end)."""
         if flush:
@@ -146,7 +154,7 @@ class SileroRecorder:
         while time.monotonic() < end:
             frame = self._get_frame()
             if frame is not None:
-                frames.append(frame)
+                frames.append(process(frame) if process is not None else frame)
         if not frames:
             return None
         return AudioClip(np.concatenate(frames).tobytes(), SAMPLE_RATE)

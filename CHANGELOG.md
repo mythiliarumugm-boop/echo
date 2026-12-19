@@ -3,6 +3,9 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Added
+- **Echo cancellation for interrupting by voice** (optional `aec` extra: WebRTC's echo canceller, as used in video calls). Echo shares each chunk of its voice as it plays, and the "stop" listener subtracts it from the microphone, so "Echo, stop" can be heard over laptop speakers. In a simulation with a realistic echo, Echo's voice dropped from level 3128 to 19 and "Echo, stop" went from unheard to heard. `pip install -e .[aec]`; without it, Echo works as before.
+- **The orb ripples with your voice while it listens**, not only with Echo's while it talks. A little room noise is ignored so silence stays calm.
 
 ## [1.3.0] - 2026-12-18
 Phases 6, 7 and 8: the orb, the study helper and the resume helper. Every feature below was tested end to end with the real speech recognition, language model, skills and voice.

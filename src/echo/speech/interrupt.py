@@ -44,9 +44,10 @@ class Interrupter:
     """Wraps `say`: listens while Echo speaks and calls `stop_speaking` on a stop."""
 
     def __init__(self, recorder, stt, stop_speaking: Callable[[], None],
-                 slice_seconds: float = SLICE_SECONDS) -> None:
-        self.recorder = recorder   # needs window(seconds, flush)
+                 slice_seconds: float = SLICE_SECONDS, canceller=None) -> None:
+        self.recorder = recorder   # needs window(seconds, flush, process)
         self.stt = stt
+        self.canceller = canceller   # EchoCanceller: takes Echo's voice out of the mic
         self.stop_speaking = stop_speaking
         self.slice_seconds = slice_seconds
         self.interrupted = False
@@ -56,7 +57,11 @@ class Interrupter:
         first = True
         while not done.is_set():
             try:
-                clip = self.recorder.window(self.slice_seconds, flush=first)
+                if self.canceller is not None:
+                    clip = self.recorder.window(self.slice_seconds, flush=first,
+                                                process=self.canceller.clean)
+                else:
+                    clip = self.recorder.window(self.slice_seconds, flush=first)
                 first = False
                 if clip is None or done.is_set():
                     continue
@@ -74,6 +79,8 @@ class Interrupter:
     def wrap(self, say: Callable[[str], None]) -> Callable[[str], None]:
         def say_and_listen(text: str) -> None:
             self.interrupted = False
+            if self.canceller is not None:
+                self.canceller.start()
             done = threading.Event()
             listener = threading.Thread(target=self._listen, args=(text, done),
                                         name="echo-interrupt", daemon=True)

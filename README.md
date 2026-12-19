@@ -10,6 +10,11 @@
   <br><em>Live demo (2× speed): "Hey Echo, come online" → "show my hw5" → Echo finds and opens the PDF → "goodbye". Private details are blurred.</em>
 </p>
 
+<p align="center">
+  <img src="docs/media/echo_study_jobs.gif" alt="Demo: Echo quizzes the user on union find from their own slides and marks the answer, then compares a sample resume with a job post and scores the fit at 45 out of 100, listing the skills it shows and the ones it is missing" width="640">
+  <br><em>Study and job helpers: a quiz from your own slides, then a resume compared with a job post. Real replies from a test run with sample files (1.6× speed).</em>
+</p>
+
 A voice-first AI assistant for Windows. You talk, Echo listens, thinks with a cloud LLM (with offline fallbacks), acts through skills, remembers what matters to you, and answers out loud. The long-term goal is an assistant that can safely operate your desktop on its own.
 
 > **Status: v1.3 is out. All 8 planned phases are built and tested.** Echo sleeps until "Hey Echo, come online", answers by voice with an on-screen orb, finds and opens your files, carries out whole tasks in your apps by looking at the screen, quizzes you on your own slides, takes lecture notes, and compares your resumes with job posts. It asks first before anything risky and never applies or submits anything for you. See the [roadmap](docs/PRODUCT_PLAN.md#8-roadmap) and the [changelog](CHANGELOG.md).

@@ -17,7 +17,7 @@
 
 A voice-first AI assistant for Windows. You talk, Echo listens, thinks with a cloud LLM (with offline fallbacks), acts through skills, remembers what matters to you, and answers out loud. The long-term goal is an assistant that can safely operate your desktop on its own.
 
-> **Status: v1.3 is out. All 8 planned phases are built and tested.** Echo sleeps until "Hey Echo, come online", answers by voice with an on-screen orb, finds and opens your files, carries out whole tasks in your apps by looking at the screen, quizzes you on your own slides, takes lecture notes, and compares your resumes with job posts. It asks first before anything risky and never applies or submits anything for you. See the [roadmap](docs/PRODUCT_PLAN.md#8-roadmap) and the [changelog](CHANGELOG.md).
+> **Status: v1.4 is out. All 8 planned phases are built and tested.** Echo sleeps until "Hey Echo, come online", answers by voice with an on-screen orb, finds and opens your files, carries out whole tasks in your apps by looking at the screen, quizzes you on your own slides, takes lecture notes, and compares your resumes with job posts. You can cut it off mid-sentence by saying "Echo, stop", even over laptop speakers. It asks first before anything risky and never applies or submits anything for you. See the [roadmap](docs/PRODUCT_PLAN.md#8-roadmap) and the [changelog](CHANGELOG.md).
 
 ## What Echo can do
 

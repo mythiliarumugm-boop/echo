@@ -12,9 +12,9 @@ Each phase ships on its own and is small enough to finish in a few sessions.
 
 | Phase | Version | Theme | Done when |
 |---|---|---|---|
-| 6 | v1.1 | **The orb + demo**: a visual presence on screen, plus a README that shows it | The orb reacts to listening, thinking and speaking. A 30–60 s demo GIF/video is in the README |
-| 7 | v1.2 | **Study helper**: class notes and quizzes from your own material | Notes from a lecture recording; a 5-question quiz from a slide deck, graded by voice |
-| 8 | v1.3 | **Resume helper**: match resumes to job posts, draft tailored versions | A job post gets a match score, the gaps and a tailored draft. **Echo never submits an application** |
+| 6 | **v1.3 ✅** | **The orb + demo**: a visual presence on screen, plus a README that shows it | The orb reacts to listening, thinking and speaking. A 30–60 s demo GIF/video is in the README |
+| 7 | **v1.3 ✅** | **Study helper**: class notes and quizzes from your own material | Notes from a lecture recording; a 5-question quiz from a slide deck, graded by voice |
+| 8 | **v1.3 ✅** | **Resume helper**: match resumes to job posts, draft tailored versions | A job post gets a match score, the gaps and a tailored draft. **Echo never submits an application** |
 
 ---
 
@@ -49,12 +49,14 @@ An original, **shapeless** blue light (layers of light whose edges keep flowing,
 ---
 
 ## Phase 7 — Study helper (v1.2)
-- **Lecture notes** ✅ (built; real-class check pending): "Echo, take notes for this class" records and transcribes, then saves a summary (key points, definitions, to-dos) to Echo Notes. **Record only where the instructor allows it.** No audio is ever saved: it is transcribed in memory, on this PC by default.
-- **Quiz me** ✅ (built; voice check pending): "Quiz me on the Union-Find slides" asks 5 questions from your own files (the knowledge index), hears your answer, says if it's right and points to the page.
-- **Explain** ✅ (built): "Explain path compression like I'm new to it", using your slides as the source and naming the page.
-- **Study plan** ✅ (built): with the calendar tools (asking first), "plan 3 study sessions before Friday's exam".
+- **Lecture notes** ✅: "Echo, take notes for this class" records and transcribes, then saves a summary (key points, definitions, to-dos) to Echo Notes. **Record only where the instructor allows it.** No audio is ever saved: it is transcribed in memory, on this PC by default.
+- **Quiz me** ✅: "Quiz me on the Union-Find slides" asks 5 questions from your own files (the knowledge index), hears your answer, says if it's right and points to the page.
+- **Explain** ✅: "Explain path compression like I'm new to it", using your slides as the source and naming the page.
+- **Study plan** ✅: with the calendar tools (asking first), "plan 3 study sessions before Friday's exam".
 
 Done when: notes from one real lecture recording, and a quiz from one slide deck, graded by voice.
+
+**Done (2026-12-18):** every feature passed an end-to-end run with the real speech recognition, language model, skills and voice (speech fed straight into the recorder; notes in a sandbox). The user also tried the quiz, explain and lecture notes by voice.
 
 ---
 
@@ -64,11 +66,13 @@ Done when: notes from one real lecture recording, and a quiz from one slide deck
 - Resume text is sent to the cloud model to compare it with a job post. Echo says so the first time, and you can choose a local model instead.
 
 Features:
-- **Match** ✅ (built; the job post comes from the clipboard): "How well do my resumes fit this job?" (a pasted link or the page open in Chrome) gives a score per resume, the matching skills and the missing ones.
-- **Tailor** ✅ (built): writes a tailored resume draft and a cover letter draft to Documents, as Word files. You review and edit them.
-- **Track** ✅ (built): a simple list of jobs you've looked at, with the match score and status.
+- **Match** ✅ (the job post comes from the clipboard): "How well do my resumes fit this job?" (a pasted link or the page open in Chrome) gives a score per resume, the matching skills and the missing ones.
+- **Tailor** ✅: writes a tailored resume draft and a cover letter draft to Documents, as Word files. You review and edit them.
+- **Track** ✅: a simple list of jobs you've looked at, with the match score and status.
 - **Applying stays with you.** Echo never submits an application, sends an email to an employer or creates accounts. A stretch goal: Echo fills in an application form on screen **and stops before Submit** (the safety layer already asks before any submit button).
 
 **Not in scope:** auto-applying to jobs. A submitted application can't be taken back, and job sites usually forbid bots.
 
 Done when: one real job post gets a score, the gaps and a tailored draft, with nothing sent anywhere.
+
+**Done (2026-12-18):** checked end to end with a made-up resume and job post: a score with the real gaps, both drafts and the job list, with consent asked once and nothing sent.

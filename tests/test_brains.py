@@ -332,3 +332,11 @@ def test_file_requests_always_offer_the_file_tools(executor, registry):
         "create a CS240 folder and move the homework PDFs into it")}
     assert set(FILE_TOOLS) <= names
     assert brain.tool_definitions("what time is it") == []   # other requests: unchanged
+
+
+def test_user_saying_no_gets_a_fixed_reply_not_an_improvised_claim():
+    from echo.brain.openai_brain import claimed_but_not_done
+    assert claimed_but_not_done("I've scheduled two 60-minute Algorithms study sessions.",
+                                ["plan_study_sessions"],
+                                ["The user did not allow plan_study_sessions to run."]) == [
+        "plan_study_sessions"]

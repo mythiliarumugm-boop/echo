@@ -39,6 +39,8 @@ CLAIMS: tuple[tuple[str, str], ...] = (
     (r"\b(?:noted|saved (?:that|it|a note)|added (?:that|it) to your notes)\b", "take_note"),
     (r"\b(?:sent|emailed)\b", "send_email"),
     (r"\b(?:added|put|scheduled)\b.{0,40}\b(?:calendar|event)\b", "add_calendar_event"),
+    (r"\b(?:added|scheduled|planned|booked|set up)\b.{0,40}\bstudy sessions?\b",
+     "plan_study_sessions"),
 )
 NEGATED = re.compile(r"(?i)\b(?:not|no|never|haven't|hasn't|didn't|couldn't|can't|cannot|"
                      r"wasn't|won't|unable)\b|n't\b")
@@ -308,6 +310,10 @@ class OpenAIBrain:
                 tools_run.append(call.function.name)
                 self._last_tools = set(tools_run)
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": result})
+                if result.startswith("The user did not allow"):
+                    # The user said no: never let the model improvise ("I've scheduled...")
+                    # or try another way to do what was refused.
+                    return "Okay, I won't do that."
                 skill = self.registry.get(call.function.name)
                 if (skill is not None and skill.final_reply
                         and not result.startswith(NOT_RUN)):

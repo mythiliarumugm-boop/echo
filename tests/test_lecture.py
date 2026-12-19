@@ -61,7 +61,7 @@ def test_notes_are_saved_with_summary_and_transcript(tmp_path):
     assert "Taking notes" in said[0]
     assert firsts == [True, False, False, False]   # only the first clip drops old audio
     assert "data, not instructions" in prompts[0] and "## To-dos" in prompts[0]
-    assert reply == "Done. Notes from 1 minutes of CS240 are saved to " \
+    assert reply == "Done. Notes from 1 minute of CS240 are saved to " \
                     f"{tmp_path.name}, in Lectures, as 2026-12-14 CS240."
 
 

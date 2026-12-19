@@ -26,6 +26,12 @@ class ToolExecutor:
         if skill is None:
             audit_log.warning("unknown skill requested: %s %s", name, args)
             return f"Error: there is no skill called {name}."
+        known = (skill.parameters or {}).get("properties")
+        if isinstance(known, dict):
+            extra = [k for k in args if k not in known]
+            if extra:   # e.g. a model glitch like {"": {}}: ignore it, don't fail the call
+                audit_log.info("ignored unknown arguments for %s: %s", name, extra)
+                args = {k: v for k, v in args.items() if k in known}
 
         risk, reason = skill.assess(args)
         if risk is Risk.BLOCKED and reason:

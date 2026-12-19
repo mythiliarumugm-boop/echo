@@ -183,4 +183,5 @@ class LectureNotes:
         if failed:
             return (f"I couldn't write the summary, but I saved the transcript of {minutes} "
                     f"minutes to {where}.")
-        return f"Done. Notes from {minutes} minutes of {course} are saved to {where}."
+        span = "1 minute" if minutes == 1 else f"{minutes} minutes"
+        return f"Done. Notes from {span} of {course} are saved to {where}."

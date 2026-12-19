@@ -14,7 +14,7 @@ continuation_wait = 4.0 # if the sentence sounds unfinished ("call Arjun and..."
                         # listening this many seconds for the rest before answering
 max_continuations = 3
 vad = "silero"          # "silero" = speech-detection model (ignores noise), "energy" = old loudness check
-pre_roll = 0.3          # seconds of audio kept from just before you started talking
+pre_roll = 0.5          # seconds of audio kept from just before you started talking
 min_speech = 0.25       # shorter sounds (clicks, coughs) are ignored
 input_device = ""       # "" = Windows default mic; or part of its name - list them: python -m echo --list-devices
 

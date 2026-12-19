@@ -12,7 +12,7 @@
 
 A voice-first AI assistant for Windows. You talk, Echo listens, thinks with a cloud LLM (with offline fallbacks), acts through skills, remembers what matters to you, and answers out loud. The long-term goal is an assistant that can safely operate your desktop on its own.
 
-> **Status: v1.0 is out** (the desktop agent), and **Phase 6 has started**: Echo now has an on-screen orb. Echo sleeps until "Hey Echo, come online", answers by voice, finds and opens your files, and can carry out whole tasks in your apps by looking at the screen, typing and clicking. It asks first before anything risky. See the [roadmap](docs/PRODUCT_PLAN.md#8-roadmap).
+> **Status: v1.3 is out. All 8 planned phases are built and tested.** Echo sleeps until "Hey Echo, come online", answers by voice with an on-screen orb, finds and opens your files, carries out whole tasks in your apps by looking at the screen, quizzes you on your own slides, takes lecture notes, and compares your resumes with job posts. It asks first before anything risky and never applies or submits anything for you. See the [roadmap](docs/PRODUCT_PLAN.md#8-roadmap) and the [changelog](CHANGELOG.md).
 
 ## What Echo can do
 
@@ -66,7 +66,8 @@ Say **"goodbye"** to put Echo to sleep, and **"Echo, shut down"** (or Ctrl+C) to
 .\.venv\Scripts\python.exe -m echo --background          # start now, no window, asleep
 ```
 - **Asleep**: a small offline model on this PC listens only for **"Hey Echo, come online"**. Everything else is thrown away and **nothing is sent online**. Sentences longer than 4 seconds aren't even transcribed.
-- **Online**: Echo greets you. Talk normally: "Echo, …", or a follow-up right after a reply.
+- **Online**: Echo greets you. Start with "Echo, …"; for 15 seconds after each answer you can reply without it, so a conversation flows.
+- **Cut Echo off** mid-sentence with **Ctrl+Alt+E**. Saying "stop" or "Echo, wait" works too when Echo's voice doesn't reach your microphone (e.g. headphones).
 - **Back to sleep**: say "goodbye" or "go offline", or leave it quiet for 10 minutes. **"Echo, shut down"** stops it completely.
 - **Ctrl+Alt+E** also wakes it (push-to-talk).
 - Needs the offline Whisper `base.en` model in `data/models/whisper/`. Without it, background Echo is push-to-talk only.
@@ -131,8 +132,12 @@ echo/
 │   ├── knowledge/          local index: loaders · chunker · store · retriever · facts · episodes
 │   ├── files/              the file-access gate (allowed folders, private-file rules) · duplicates
 │   ├── system/             PC controls (volume, brightness, apps, windows, lock, sleep)
-│   ├── evals/              speech test on your voice · questions about your own documents
-│   └── agent/              (future) autonomous desktop agent; design notes only
+│   ├── accounts/           Outlook / Google calendar and email
+│   ├── agent/              the desktop agent: screen reading, act/verify loop, guard, stop listener
+│   ├── study/              quiz, explain, lecture notes, study plans (Phase 7)
+│   ├── resumes/            resume match, tailored drafts, job list (Phase 8)
+│   ├── ui/                 the orb and Echo's on-screen presence (Phase 6)
+│   └── evals/              speech test on your voice · questions about your own documents
 ├── config/settings.toml    behaviour settings (secrets go in .env)
 ├── tests/                  run without mic, speakers or network
 ├── docs/

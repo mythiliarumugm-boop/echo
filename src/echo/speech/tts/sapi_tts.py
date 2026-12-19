@@ -36,6 +36,8 @@ class SapiTextToSpeech:
         self.speaking = False
         # Set by the orb: called with the loudness (0..1) of each 20 ms of speech.
         self.on_level: Callable[[float], None] | None = None
+        # Set by echo cancellation: called with each chunk of audio as it is played.
+        self.on_audio: Callable[[np.ndarray, int], None] | None = None
         self.output_stream: Callable[..., Any] | None = None   # sounddevice.OutputStream
         self._renderer: Any = None
 
@@ -43,13 +45,13 @@ class SapiTextToSpeech:
         self._stop.clear()
         self.speaking = True
         try:
-            if self.on_level is not None:
+            if self.on_level is not None or self.on_audio is not None:
                 try:
                     self._speak_with_level(text)
                     return
                 except Exception:
-                    log.exception("voice with orb levels failed; speaking the normal way")
-                    self.on_level = None
+                    log.exception("playing the voice ourselves failed; speaking the normal way")
+                    self.on_level = self.on_audio = None
             self.voice.Speak(text, SVSF_ASYNC)
             while not self.voice.WaitUntilDone(100):   # 100 ms steps: stop() is noticed fast
                 if self._stop.is_set():
@@ -94,12 +96,13 @@ class SapiTextToSpeech:
             import sounddevice
 
             self.output_stream = sounddevice.OutputStream
-        play(audio, rate, report, self._stop, self.output_stream, loudness)
+        play(audio, rate, report, self._stop, self.output_stream, loudness, self.on_audio)
 
 
 def play(audio: np.ndarray, rate: int, report: Callable[[float], None],
          stop: threading.Event, output_stream: Callable[..., Any],
-         loudness: Callable[[np.ndarray], float]) -> None:
+         loudness: Callable[[np.ndarray], float],
+         on_chunk: Callable[[np.ndarray, int], None] | None = None) -> None:
     """Play int16 audio in 20 ms chunks, reporting each chunk's loudness. Ends early,
     within a chunk, when `stop` is set (the hotkey or "stop")."""
     import sounddevice
@@ -112,6 +115,8 @@ def play(audio: np.ndarray, rate: int, report: Callable[[float], None],
         out[:len(piece)] = piece
         out[len(piece):] = 0
         report(loudness(piece))
+        if on_chunk is not None:
+            on_chunk(piece, rate)   # echo cancellation: what is playing right now
         position += frames
         if position >= len(audio) or stop.is_set():
             raise sounddevice.CallbackStop

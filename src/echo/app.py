@@ -819,6 +819,17 @@ def build_orb(settings: Settings, ears, mouth, brain) -> None:
     tts = getattr(mouth, "tts", None)
     if tts is not None and hasattr(tts, "on_level"):
         tts.on_level = orb.set_level   # the orb pulses with the voice
+    recorder = getattr(ears, "recorder", None)
+    if recorder is not None and hasattr(recorder, "on_frame"):
+        from echo.ui.orb import loudness
+
+        def ripple(frame) -> None:
+            # Your voice ripples the orb while it listens (Echo's own voice drives it while
+            # talking). A little room noise is taken off so silence stays calm.
+            if not getattr(tts, "speaking", False):
+                orb.set_level(max(0.0, loudness(frame) - 0.06) * 1.6)
+
+        recorder.on_frame = ripple
     say, respond = mouth.say, brain.respond
 
     def say_with_orb(text: str) -> None:
@@ -845,10 +856,19 @@ def build_interrupter(settings: Settings, ears, mouth, control) -> None:
         return
     if not hasattr(mouth, "stop"):
         return
+    from echo.speech import aec
     from echo.speech.interrupt import Interrupter
 
+    canceller = None
+    tts = getattr(mouth, "tts", None)
+    if aec.available() and tts is not None and hasattr(tts, "on_audio"):
+        try:
+            canceller = aec.EchoCanceller()
+            tts.on_audio = canceller.played   # Echo plays its voice and shares each chunk
+        except Exception:
+            log.exception("echo cancellation could not start; interrupting without it")
     say = mouth.say
-    listening_say = Interrupter(recorder, stt, mouth.stop).wrap(say)
+    listening_say = Interrupter(recorder, stt, mouth.stop, canceller=canceller).wrap(say)
 
     def say_maybe_listening(text: str) -> None:
         if control is not None and control.running:
@@ -856,7 +876,8 @@ def build_interrupter(settings: Settings, ears, mouth, control) -> None:
         return listening_say(text)
 
     mouth.say = say_maybe_listening
-    log.info("interrupt by voice: on")
+    log.info("interrupt by voice: on (%s)", "with echo cancellation" if canceller
+             else "no echo cancellation: pip install -e .[aec]")
 
 
 def build_assistant(settings: Settings, text_mode: bool = False) -> Assistant:

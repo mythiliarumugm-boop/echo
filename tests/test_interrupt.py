@@ -87,7 +87,7 @@ def make_recorder(frames):
     r._queue = q.Queue()
     for f in frames:
         r._queue.put(f)
-    r.stale, r._silent_since = True, None
+    r.stale, r._silent_since, r.on_frame = True, None, None
     r.reopened = 0
     r._reopen = lambda: setattr(r, "reopened", r.reopened + 1)
     return r
@@ -162,3 +162,71 @@ def test_clear_answers_are_asked_once():
     assert ask(["yes, it's allowed"]) == (True, ["Does your instructor allow recording?"])
     assert ask(["no"])[0] is False and len(ask(["no"])[1]) == 1
     assert is_negative("don't") and not is_negative("sure")
+
+
+# -- echo cancellation -----------------------------------------------------------------
+def test_echo_canceller_removes_echos_voice():
+    import numpy as np
+    import pytest
+
+    pytest.importorskip("livekit")
+    from echo.speech.aec import EchoCanceller
+
+    rng = np.random.default_rng(1)
+    t = np.arange(16000 * 4) / 16000
+    # broadband, speech-like: noise with a syllable-rate loudness envelope
+    voice = (rng.normal(0, 3000, len(t)) * (1 + np.sin(2 * np.pi * 4 * t))).astype(np.int16)
+    canceller = EchoCanceller()
+    canceller.start()
+    out = []
+    for i in range(0, len(voice) - 320, 320):        # 20 ms chunks, like the speakers
+        canceller.played(voice[i:i + 320].reshape(-1, 1), 16000)
+        mic = np.roll(voice, 480)[i:i + 320] * 0.8 + rng.normal(0, 50, 320)   # 30 ms later
+        out.append(canceller.clean(mic.astype(np.int16)))
+    cleaned = np.concatenate(out)
+    last = slice(-16000, None)   # after it has adapted
+    assert np.abs(cleaned[last]).mean() < 0.2 * np.abs(voice[last] * 0.8).mean()
+
+
+def test_played_audio_is_resampled_to_16k():
+    import numpy as np
+    import pytest
+
+    pytest.importorskip("livekit")
+    from echo.speech.aec import EchoCanceller
+
+    canceller = EchoCanceller()
+    canceller.played(np.ones((441, 2), dtype=np.int16), 22050)   # 20 ms of stereo 22 kHz
+    assert len(canceller._reference) == 320
+
+
+def test_interrupter_cleans_audio_when_it_has_a_canceller():
+    calls = []
+
+    class Canceller:
+        def start(self):
+            calls.append("start")
+
+        def clean(self, frame):
+            return frame
+
+    class Recorder(FakeRecorder):
+        def window(self, seconds, flush=False, process=None):
+            calls.append(process is not None)
+            return super().window(seconds, flush)
+
+    stopped = threading.Event()
+    interrupter = Interrupter(Recorder([clip(2)]), FakeSTT(["Echo stop"]), stopped.set,
+                              slice_seconds=0.01, canceller=Canceller())
+    interrupter.wrap(lambda text: stopped.wait(2))(SPEAKING)
+    assert calls[:2] == ["start", True] and interrupter.interrupted
+
+
+def test_each_microphone_frame_reaches_the_orb_hook():
+    import numpy as np
+
+    r = make_recorder([np.full(512, 1000, dtype=np.int16)] * 2)
+    seen = []
+    r.on_frame = lambda frame: seen.append(int(frame[0]))
+    r.window(0.01)
+    assert seen and seen[0] == 1000

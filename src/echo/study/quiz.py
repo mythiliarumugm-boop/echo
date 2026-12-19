@@ -177,7 +177,8 @@ class Quiz:
             if reply is None or SKIP.match(reply):
                 result.review.append(q.source)
                 heard = "I didn't hear an answer. " if reply is None else ""
-                self.say(f"{heard}The answer is: {q.answer}. That's in {q.source}.")
+                self.say(f"{heard}The answer is: {q.answer.rstrip('.')}. "
+                         f"That's in {q.source}.")
                 continue
             mark, feedback = self.mark(q, reply)
             log.info("quiz: question %d marked %s", i, mark)

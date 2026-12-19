@@ -22,6 +22,7 @@ from echo.speech.vad import FRAME_SAMPLES, SAMPLE_RATE, SileroVAD, UtteranceDete
 log = logging.getLogger(__name__)
 
 CHUNK_SECONDS = 0.1
+DEAD_SECONDS = 3.0   # no audio at all for this long = the microphone needs reopening
 
 
 def resolve_input_device(spec: str) -> int | None:
@@ -52,15 +53,55 @@ class SileroRecorder:
         self.config = config
         self.vad = vad
         self._queue: queue.Queue[np.ndarray] = queue.Queue()
-        self._stream = sd.InputStream(
+        self._stream = self._open()
+        self._silent_since: float | None = None
+        # True after Echo spoke: its own voice is in the buffer and must be dropped. Audio
+        # captured while Echo was only transcribing is kept, so the start of what you said
+        # in that moment isn't lost.
+        self.stale = True
+
+    def _open(self):
+        stream = sd.InputStream(
             samplerate=SAMPLE_RATE,
             channels=1,
             dtype="int16",
             blocksize=FRAME_SAMPLES,
-            device=resolve_input_device(config.input_device),
+            device=resolve_input_device(self.config.input_device),
             callback=lambda data, frames, t, status: self._queue.put(data[:, 0].copy()),
         )
-        self._stream.start()
+        stream.start()
+        return stream
+
+    def _get_frame(self) -> np.ndarray | None:
+        """The next frame, or None after 0.5 s. A microphone that has sent nothing for
+        DEAD_SECONDS (e.g. after the laptop slept) is opened again."""
+        try:
+            frame = self._queue.get(timeout=0.5)
+            self._silent_since = None
+            return frame
+        except queue.Empty:
+            now = time.monotonic()
+            if self._silent_since is None:
+                self._silent_since = now
+            if now - self._silent_since >= DEAD_SECONDS:
+                self._reopen()
+            return None
+
+    def _reopen(self) -> None:
+        log.warning("the microphone stopped sending sound; opening it again")
+        self._silent_since = None
+        try:
+            self._stream.stop()
+            self._stream.close()
+        except Exception:
+            pass
+        try:
+            self._stream = self._open()
+        except Exception as exc:   # e.g. the device is gone: try again later
+            log.warning("could not reopen the microphone: %s", exc)
+
+    def mark_stale(self) -> None:
+        self.stale = True
 
     def _flush(self) -> None:
         """Drop audio captured while Echo was talking or thinking (it would hear itself)."""
@@ -80,22 +121,35 @@ class SileroRecorder:
             min_speech=cfg.min_speech,
             max_length=cfg.max_length,
         )
-        if flush:  # new turn: drop audio of Echo's own voice. Continuations keep everything.
+        if flush and self.stale:  # Echo spoke since: drop its own voice from the buffer
             self._flush()
             self.vad.reset()
-            if announce:
-                print("(listening...)")
+            self.stale = False
+        if flush and announce:
+            print("(listening...)")
         deadline = time.monotonic() + (cfg.max_wait if max_wait is None else max_wait)
         while True:
-            try:
-                frame = self._queue.get(timeout=0.5)
-            except queue.Empty:
-                frame = None
+            frame = self._get_frame()
             if frame is not None and len(frame) == FRAME_SAMPLES:
                 if detector.push(frame, self.vad(frame)):
                     return AudioClip(detector.audio().tobytes(), SAMPLE_RATE)
             if not detector.started and time.monotonic() > deadline:
                 return None
+
+    def window(self, seconds: float, flush: bool = False) -> AudioClip | None:
+        """The next `seconds` of raw audio, speech or not (for hearing "stop" while Echo
+        talks: its voice never pauses long enough for an utterance to end)."""
+        if flush:
+            self._flush()
+        frames: list[np.ndarray] = []
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            frame = self._get_frame()
+            if frame is not None:
+                frames.append(frame)
+        if not frames:
+            return None
+        return AudioClip(np.concatenate(frames).tobytes(), SAMPLE_RATE)
 
     def close(self) -> None:
         self._stream.stop()
@@ -107,6 +161,9 @@ class EnergyRecorder:
 
     def __init__(self, config: AudioConfig) -> None:
         self.config = config
+
+    def mark_stale(self) -> None:
+        """Nothing to drop: this recorder opens the microphone fresh each time."""
 
     def record(self, max_wait: float | None = None, flush: bool = True,
                announce: bool = True) -> AudioClip | None:

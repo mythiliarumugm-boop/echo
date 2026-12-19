@@ -57,7 +57,7 @@ def build_channels(
                       wake_listener=build_wake_listener(settings),
                       start_asleep=listen.start_asleep, idle_seconds=listen.idle_minutes * 60,
                       greeting=lambda: f"{greeting()}. {name} is online. How can I help?")
-    mouth = VoiceOutput(tts, name)
+    mouth = VoiceOutput(tts, name, on_spoken=getattr(recorder, "mark_stale", None))
     ears.say = mouth.say  # "Echo?" -> "Yes?"
     if listen.mode in ("hotkey", "both") and listen.hotkey and os.name == "nt":
         start_hotkey(listen.hotkey, ears, mouth, control)
@@ -839,7 +839,9 @@ def build_interrupter(settings: Settings, ears, mouth, control) -> None:
     """Say "stop" or "Echo, wait" while Echo talks to cut it off. Checked offline only."""
     recorder = getattr(ears, "recorder", None)
     stt = getattr(getattr(ears, "wake_listener", None), "stt", None)
-    if not settings.listen.interrupt_by_voice or recorder is None or stt is None:
+    if not settings.listen.interrupt_by_voice or stt is None:
+        return
+    if recorder is None or not hasattr(recorder, "window"):   # needs the always-on recorder
         return
     if not hasattr(mouth, "stop"):
         return

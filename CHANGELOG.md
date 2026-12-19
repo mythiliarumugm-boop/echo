@@ -3,6 +3,14 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Fixed (from a full end-to-end test of Phases 7-8)
+- **The start of what you say is no longer lost.** Echo used to drop all recently captured audio each time it started listening again; in a noisy room, words spoken while it was transcribing a noise were thrown away ("Echo, quiz me..." became "...quiz me"). Now audio is dropped only after Echo itself has spoken. Pre-roll is 0.5 s (was 0.3).
+- **Echo no longer goes deaf after the laptop sleeps**: a microphone that sends no sound for 3 s is opened again.
+- **Saying no always gets "Okay, I won't do that."** The model can't improvise a reply such as "I've scheduled two study sessions" after you refused, or try another way. Claims about study sessions are also checked.
+- **Interrupting by voice** now listens in short overlapping slices (Echo's own voice never pauses long enough for a normal recording to end) and ignores the words Echo is saying. It works reliably when Echo's voice doesn't reach the microphone (headphones); over loud laptop speakers, use Ctrl+Alt+E.
+- A stray argument from the model (e.g. `{"": {}}`) is ignored instead of failing the call. Before, it made Echo ask the resume consent question twice.
+- Explanations are shorter (about 70 words); "1 minute" not "1 minutes"; no double full stop in quiz answers.
+
 ### Added: tailored drafts (Phase 8)
 - "Tailor my resume for this job" / "write a cover letter for this job" writes two Word drafts to `Echo Resumes/Drafts`: the resume reordered and reworded for the job using only what it already says, and a cover letter. Skills you lack are never claimed; they appear as "[Consider adding, only if true: ...]", and anything to fill in is in brackets. Drafts never overwrite each other, and nothing is sent.
 

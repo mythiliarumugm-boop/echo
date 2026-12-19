@@ -33,7 +33,8 @@ def test_unknown_app_is_refused_not_guessed(executor, no_side_effects):
 
 def test_executor_handles_unknown_skill_and_bad_args(executor):
     assert executor.execute("nope").startswith("Error")
-    assert executor.execute("get_time", {"unexpected": 1}).startswith("Error")
+    # A stray argument from the model is ignored rather than failing the call.
+    assert executor.execute("get_time", {"unexpected": 1}).startswith("It is")
 
 
 def test_executor_survives_crashing_skill():

@@ -40,7 +40,7 @@ Real Windows calls checked: brightness read (39 %), volume keys (net-zero test),
 
 **Bug found and fixed:** the lock question was asked twice. Groq ran `lock_pc`, then hit its per-minute limit while writing the reply, and the backup brain re-ran the whole request. Side-effect actions could have repeated. Echo now never hands over after actions have run in the turn, and replies from their results.
 
-## Release check (2026-12-06, done by Claude: the user couldn't do a voice test)
+## Release check (2026-12-06, run without a voice test)
 | Check | Result |
 |---|---|
 | Automated tests | ✅ 294 pass, CI green on Python 3.11 and 3.14 |
@@ -48,6 +48,6 @@ Real Windows calls checked: brightness read (39 %), volume keys (net-zero test),
 | 12 everyday tasks through the real brain and real folders | ✅ time, find + read HW3, newest screenshots, brightness, volume, "download a song" (honest refusal), "delete my visa" (private, refused), close Notepad → no (not closed), duplicates (22 sets / 298 MB, nothing deleted), remember a fact. Two issues fixed: raw tool text after a rate limit, and an empty reply after opening Notepad |
 | **Own-files RAG eval** (`python -m echo.evals.rag`, 20 questions from the user's course documents) | ✅ **20/20 answers correct, 19/20 right document retrieved** (target ≥ 16/20) |
 | Work found in progress in the working tree (duplicate finder, Screenshots folders, name ranking, "can't download" rule) | Reviewed, labelled sampled duplicates "very likely identical", tests added, shipped with the user's OK |
-| Test data | Test facts and test-conversation summaries Claude created were removed from the user's memory afterwards. The user's own entries were kept |
+| Test data | Test facts and test-conversation summaries created during the check were removed from the user's memory afterwards. The user's own entries were kept |
 
 **Not checked by voice:** spoken input and output on the user's mic and speakers. The text path, start-up of every voice component and the earlier voice test (v0.3) were checked.
